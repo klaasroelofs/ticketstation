@@ -139,6 +139,43 @@ class WalletUpdate
     }
 
     /**
+     * For the Communication overview: per event the passes live updates reach, how many of them
+     * are waiting to be updated and how many of those failed, in one query for a page of events.
+     *
+     * @param   int[]  $eventids
+     *
+     * @return  array<int, array{passes: int, pending: int, failed: int}>  by eventid; events without passes are left out
+     */
+    public static function overviewOfEvents(array $eventids): array
+    {
+        $eventids = array_filter(array_map('intval', $eventids));
+
+        if (!$eventids || !self::enabled())
+        {
+            return [];
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery('SELECT o.eventid, COUNT(DISTINCT p.id) AS passes,'
+            . ' COUNT(DISTINCT CASE WHEN p.update_pending = 1 OR p.message_pending > 0 THEN p.id END) AS pending,'
+            . ' COUNT(DISTINCT CASE WHEN (p.update_pending = 1 OR p.message_pending > 0) AND p.update_error <> ' . $db->quote('') . ' THEN p.id END) AS failed'
+            . ' FROM ' . $db->quoteName('#__ticketstation_wallet_passes', 'p')
+            . ' INNER JOIN ' . $db->quoteName('#__ticketstation_orders', 'o') . ' ON o.orderid = p.orderid'
+            . ' WHERE ' . self::walletCondition('p') . ' AND o.eventid IN (' . implode(',', $eventids) . ')'
+            . ' GROUP BY o.eventid');
+
+        $result = [];
+
+        foreach ($db->loadObjectList() as $row)
+        {
+            $result[(int) $row->eventid] = ['passes' => (int) $row->passes, 'pending' => (int) $row->pending, 'failed' => (int) $row->failed];
+        }
+
+        return $result;
+    }
+
+    /**
      * Marks the passes of an event to be brought in line with their tickets (a new time, venue or
      * name; refunded tickets become inactive).
      *

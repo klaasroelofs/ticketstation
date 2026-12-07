@@ -77,7 +77,7 @@ class HtmlView extends BaseHtmlView
         }
 
         if (AclGate::can('core.edit')) {
-            ToolbarHelper::custom('events.mailbuyers', 'fa fa-envelope', '', 'COM_TICKETSTATION_EVENTMAIL_BUTTON', true);
+            ToolbarHelper::custom('events.mailbuyers', 'fa fa-bullhorn', '', 'COM_TICKETSTATION_EVENTMAIL_BUTTON', true);
         }
 
         ToolbarHelper::custom('tickets', 'fa fa-ticket-alt', '', 'COM_TICKETSTATION_TICKETS', false);

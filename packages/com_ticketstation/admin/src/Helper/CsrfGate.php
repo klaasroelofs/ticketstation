@@ -48,6 +48,7 @@ class CsrfGate
         'templates'        => ['display', 'edit', 'cancel', 'controlpanel'],
         'events'           => ['display', 'edit', 'controlpanel', 'mailbuyers'],
         'eventmail'        => ['display', 'cancel'],
+        'communication'    => ['display', 'controlpanel'],
         'tickets'          => ['display', 'seatplans', 'edit', 'controlpanel'],
         'coupons'          => ['display', 'edit', 'controlpanel'],
         'venues'           => ['display', 'edit', 'cancel', 'controlpanel', 'exporttemplate'],

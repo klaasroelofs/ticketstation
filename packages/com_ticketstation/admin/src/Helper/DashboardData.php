@@ -662,6 +662,7 @@ class DashboardData
             'COM_TICKETSTATION_CPANEL_HEADER_TICKETMANAGEMENT' => [
                 ['tickets', 'fa-ticket-alt', 'COM_TICKETSTATION_TICKETS'],
                 ['events', 'fa-calendar-alt', 'COM_TICKETSTATION_EVENTS'],
+                ['communication', 'fa-bullhorn', 'COM_TICKETSTATION_COMMUNICATION'],
                 ['venues', 'fa-solid fa-hotel', 'COM_TICKETSTATION_VENUES'],
                 ['seatplans', 'fa-chair', 'COM_TICKETSTATION_SEATPLANS'],
             ],

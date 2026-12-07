@@ -109,6 +109,11 @@ class AclGate
             'cancel'           => self::MANAGE,
             'removebackground' => 'core.edit',
         ],
+        'communication' => [
+            ''             => 'core.edit',
+            'display'      => 'core.edit',
+            'controlpanel' => self::MANAGE,
+        ],
         'eventmail' => [
             ''         => 'core.edit',
             'display'  => 'core.edit',

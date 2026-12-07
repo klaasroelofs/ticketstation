@@ -41,6 +41,9 @@ class HtmlView extends BaseHtmlView
 
     public $walletMessages = ['total' => 0, 'last' => null];
 
+    /** 'communication' when the screen was opened from the Communication overview, so Back returns there. */
+    public $from = '';
+
     function display($tpl = null)
     {
         $app     = Factory::getApplication();
@@ -77,8 +80,9 @@ class HtmlView extends BaseHtmlView
         $this->draft = (array) $app->getUserState('com_ticketstation.eventmail', []);
         $app->setUserState('com_ticketstation.eventmail', null);
 
-        ToolbarHelper::title(Text::sprintf('COM_TICKETSTATION_COMMUNICATION_TITLE', $this->event->eventname), 'fa fa-envelope');
-        ToolbarHelper::cancel('cancel', 'COM_TICKETSTATION_COMMUNICATION_BACK');
+        ToolbarHelper::title(Text::sprintf('COM_TICKETSTATION_COMMUNICATION_TITLE', $this->event->eventname), 'fa fa-bullhorn');
+        $this->from = $app->getInput()->getCmd('from') === 'communication' ? 'communication' : '';
+        ToolbarHelper::cancel('cancel', $this->from ? 'COM_TICKETSTATION_COMMUNICATION_BACK_OVERVIEW' : 'COM_TICKETSTATION_COMMUNICATION_BACK');
         Docs::toolbarButton('events');
 
         parent::display($tpl);

@@ -59,6 +59,85 @@ class EventMail
     }
 
     /**
+     * For the Communication overview: per event the number of orders audience() would mail, in
+     * one query for a page of events.
+     *
+     * @param   int[]  $eventids
+     *
+     * @return  array<int, int>  by eventid; events without buyers are left out
+     */
+    public static function buyersOfEvents(array $eventids): array
+    {
+        $eventids = array_filter(array_map('intval', $eventids));
+
+        if (!$eventids)
+        {
+            return [];
+        }
+
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select(['o.eventid', 'COUNT(DISTINCT o.ordercode) AS buyers'])
+            ->from($db->quoteName('#__ticketstation_orders', 'o'))
+            ->join('INNER', $db->quoteName('#__ticketstation_clients', 'c') . ' ON ' . $db->quoteName('c.clientid') . ' = ' . $db->quoteName('o.userid'))
+            ->where($db->quoteName('o.eventid') . ' IN (' . implode(',', $eventids) . ')')
+            ->where($db->quoteName('o.paid') . ' = 1')
+            ->where(Refund::validSql('o'))
+            ->where($db->quoteName('c.emailaddress') . " <> ''")
+            ->group($db->quoteName('o.eventid'));
+
+        $db->setQuery($query);
+
+        return array_map('intval', $db->loadAssocList('eventid', 'buyers'));
+    }
+
+    /**
+     * For the Communication overview: summary() for a page of events at once.
+     *
+     * @param   int[]  $eventids
+     *
+     * @return  array<int, array{messages: int, lastMessage: ?string, reminders: int, lastReminder: ?string}>  by eventid
+     */
+    public static function summaryOfEvents(array $eventids): array
+    {
+        $eventids = array_filter(array_map('intval', $eventids));
+        $result   = [];
+
+        foreach ($eventids as $eventid)
+        {
+            $result[$eventid] = ['messages' => 0, 'lastMessage' => null, 'reminders' => 0, 'lastReminder' => null];
+        }
+
+        if (!$eventids)
+        {
+            return $result;
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery('SELECT eventid, kind, COUNT(*) AS total, MAX(sent) AS last FROM ' . $db->quoteName('#__ticketstation_event_mails')
+            . ' WHERE eventid IN (' . implode(',', $eventids) . ') GROUP BY eventid, kind');
+
+        foreach ($db->loadObjectList() as $row)
+        {
+            $eventid = (int) $row->eventid;
+
+            if ($row->kind === self::KIND_UPDATE)
+            {
+                $result[$eventid]['messages']    = (int) $row->total;
+                $result[$eventid]['lastMessage'] = $row->last;
+            }
+            elseif ($row->kind === self::KIND_REMINDER)
+            {
+                $result[$eventid]['reminders']    = (int) $row->total;
+                $result[$eventid]['lastReminder'] = $row->last;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * What the Communication screen shows about an event: how many orders got a message from an
      * admin and a reminder, and when each was last sent.
      *

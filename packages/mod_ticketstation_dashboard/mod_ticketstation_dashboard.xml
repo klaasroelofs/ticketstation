@@ -111,6 +111,7 @@
 					<option value="waitinglist">MOD_TICKETSTATION_DASHBOARD_LINK_WAITINGLIST</option>
 					<option value="tickets">MOD_TICKETSTATION_DASHBOARD_LINK_TICKETS</option>
 					<option value="events">MOD_TICKETSTATION_DASHBOARD_LINK_EVENTS</option>
+					<option value="communication">MOD_TICKETSTATION_DASHBOARD_LINK_COMMUNICATION</option>
 					<option value="venues">MOD_TICKETSTATION_DASHBOARD_LINK_VENUES</option>
 					<option value="seatplans">MOD_TICKETSTATION_DASHBOARD_LINK_SEATPLANS</option>
 					<option value="scanpage">MOD_TICKETSTATION_DASHBOARD_LINK_SCANPAGE</option>

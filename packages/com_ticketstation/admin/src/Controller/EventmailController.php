@@ -93,14 +93,26 @@ class EventmailController extends BaseController
         $this->setRedirect($this->back($eventid));
     }
 
+    /**
+     * Back to where the screen was opened: the Communication overview or the Events list.
+     */
     public function cancel()
     {
-        $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=events');
+        $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=' . ($this->fromOverview() ? 'communication' : 'events'));
     }
 
     private function back(int $eventid): string
     {
-        return Uri::base() . 'index.php?option=com_ticketstation&controller=eventmail&task=display&eventid=' . $eventid;
+        return Uri::base() . 'index.php?option=com_ticketstation&controller=eventmail&task=display&eventid=' . $eventid
+            . ($this->fromOverview() ? '&from=communication' : '');
+    }
+
+    /**
+     * The screen was opened from the Communication overview, not from the Events list.
+     */
+    private function fromOverview(): bool
+    {
+        return Factory::getApplication()->getInput()->getCmd('from') === 'communication';
     }
 
     /**

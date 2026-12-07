@@ -192,6 +192,7 @@ $status  = $this->walletStatus;
     <input type="hidden" name="option" value="com_ticketstation" />
     <input type="hidden" name="controller" value="eventmail" />
     <input type="hidden" name="eventid" value="<?php echo (int) $this->event->eventid; ?>" />
+    <input type="hidden" name="from" value="<?php echo $this->from; ?>" />
     <input type="hidden" name="task" value="" />
     <?php echo HTMLHelper::_('form.token'); ?>
 
