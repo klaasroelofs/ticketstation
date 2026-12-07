@@ -14,6 +14,7 @@
             packages\plg_ticketstationpayment_mollie.zip
             packages\plg_ticketstationpayment_stripe.zip
         dist\pkg_ticketstation_update.xml
+        dist\changelog.xml              (build\changelog.ps1, from all release-notes\*.md)
 
     The update feed points at the zip as a GitHub release asset of tag v<version> and carries
     its sha256, which Joomla verifies before installing. The release workflow
@@ -262,6 +263,10 @@ try {
     }
     $description = Escape-Xml $description
     $releaseUrl  = "https://github.com/$GitHubRepo/releases/tag/v$pkgVersion"
+    # Joomla's Changelog button. The file holds every version, so the copy on the latest release
+    # also serves sites that are a few versions behind (same URL as in pkg_ticketstation.xml).
+    & (Join-Path $PSScriptRoot 'changelog.ps1') -RepoRoot $RepoRoot -OutFile (Join-Path $DistDir 'changelog.xml')
+    $changelogUrl = "https://github.com/$GitHubRepo/releases/latest/download/changelog.xml"
     $downloadUrl = "https://github.com/$GitHubRepo/releases/download/v$pkgVersion/$zipName"
     # Joomla only offers an update whose stability tag meets the site's Minimum Extension
     # Stability, so a suffix like -rc1 or -beta2 must end up as the matching tag.
@@ -281,6 +286,7 @@ try {
         <client>site</client>
         <version>$pkgVersion</version>
         <infourl title="Ticketstation $pkgVersion">$releaseUrl</infourl>
+        <changelogurl>$changelogUrl</changelogurl>
         <downloads>
             <downloadurl type="full" format="zip">$downloadUrl</downloadurl>
         </downloads>

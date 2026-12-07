@@ -86,6 +86,7 @@ jobs:
             "dist/pkg_ticketstation_${VERSION}.zip" \
             dist/pkg_ticketstation.zip \
             dist/pkg_ticketstation_update.xml \
+            dist/changelog.xml \
             --title "Ticketstation $VERSION" \
             --notes-file notes.md \
             "${flags[@]}"

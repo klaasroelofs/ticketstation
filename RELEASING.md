@@ -11,7 +11,7 @@ These steps are for the maintainer. Users install and update through Joomla, see
    git push origin v<version>
    ```
 
-The [release workflow](.github/workflows/release.yml) then builds the package and publishes a GitHub release with the zip and the update feed, using `release-notes/<version>.md` as its text. Without that file the release lists the commits since the previous release instead, and Joomla shows no notes after the install. Joomla sites read the feed from the latest release.
+The [release workflow](.github/workflows/release.yml) then builds the package and publishes a GitHub release with the zip, the update feed and `changelog.xml` (Joomla's Changelog button, built from all `release-notes/*.md` by `build/changelog.ps1`), using `release-notes/<version>.md` as its text. Without that file the release lists the commits since the previous release instead, and Joomla shows no notes after the install. Joomla sites read the feed from the latest release.
 
 ## Release candidates
 

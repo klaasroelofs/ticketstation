@@ -16,6 +16,9 @@
 
 	<scriptfile>pkg_script.php</scriptfile>
 
+	<!-- Joomla's Changelog button under System > Manage > Extensions; built by build/changelog.ps1. -->
+	<changelogurl>https://github.com/klaasroelofs/ticketstation/releases/latest/download/changelog.xml</changelogurl>
+
 	<languages folder="language">
 		<language tag="en-GB">en-GB/pkg_ticketstation.sys.ini</language>
 		<language tag="nl-NL">nl-NL/pkg_ticketstation.sys.ini</language>
