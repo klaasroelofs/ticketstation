@@ -137,7 +137,9 @@ class SeatplanLayout
         $seats = [];
 
         foreach ($db->setQuery($query)->loadObjectList() as $row) {
-            $locked = (int) $row->orderid > 0;
+            $locked  = (int) $row->orderid > 0;
+            ## Taken without an order counts as blocked, as on the site (see the class comment).
+            $blocked = !$locked && ((int) $row->blocked === 1 || (int) $row->booked === 1);
 
             $seats[] = [
                 'id'        => (int) $row->id,
@@ -148,8 +150,8 @@ class SeatplanLayout
                 'row'       => (string) $row->row_name,
                 'num'       => (string) $row->seatid,
                 'ticketid'  => (int) $row->ticketid,
-                ## Taken without an order counts as blocked, as on the site (see the class comment).
-                'blocked'   => (int) $row->orderid === 0 && ((int) $row->blocked === 1 || (int) $row->booked === 1),
+                'blocked'   => $blocked,
+                'reason'    => $blocked ? (string) $row->block_reason : '',
                 'type'      => (int) $row->type,
                 'locked'    => $locked,
                 'ordercode' => $locked ? (string) $row->ordercode : '',
@@ -326,7 +328,8 @@ class SeatplanLayout
                         'seatid'   => $seat['num'],
                         'booked'   => $seat['blocked'],
                         'blocked'  => $seat['blocked'],
-                        'parent'   => $seat['ticketid'] === $ownerId ? 0 : $ownerId,
+                        'block_reason' => $seat['reason'],
+                        'parent'   =>$seat['ticketid'] === $ownerId ? 0 : $ownerId,
                         'type'     => max(1, (int) $settings->type),
                         'width'    => $seat['w'],
                         'height'   => $seat['h'],
@@ -344,7 +347,8 @@ class SeatplanLayout
                 }
 
                 $changed = $current['row'] !== $seat['row'] || $current['num'] !== $seat['num']
-                    || $current['ticketid'] !== $seat['ticketid'] || $current['blocked'] !== (bool) $seat['blocked'];
+                    || $current['ticketid'] !== $seat['ticketid'] || $current['blocked'] !== (bool) $seat['blocked']
+                    || $current['reason'] !== $seat['reason'];
 
                 if (!$changed) {
                     continue;
@@ -355,6 +359,7 @@ class SeatplanLayout
                     . ', ticketid = ' . $seat['ticketid']
                     . ', parent = ' . ($seat['ticketid'] === $ownerId ? 0 : $ownerId)
                     . ', blocked = ' . $seat['blocked'] . ', booked = ' . $seat['blocked']
+                    . ', block_reason = ' . $db->quote($seat['reason'])
                     . ' WHERE id = ' . $id . ' AND ' . self::UNLOCKED)->execute();
 
                 if ($db->getAffectedRows() === 0) {
@@ -443,7 +448,17 @@ class SeatplanLayout
             'num'      => self::number($input['num'] ?? ''),
             'ticketid' => in_array($ticketid, $kinds, true) ? $ticketid : $ownerId,
             'blocked'  => empty($input['blocked']) ? 0 : 1,
+            ## Only a blocked seat has a reason.
+            'reason'   => empty($input['blocked']) ? '' : self::reason($input['reason'] ?? ''),
         ];
+    }
+
+    /**
+     * Why a seat is blocked, as stored.
+     */
+    private static function reason($value): string
+    {
+        return mb_substr(trim((string) $value), 0, 255);
     }
 
     /**
@@ -571,6 +586,7 @@ class SeatplanLayout
                 'row'     => $seat['row'],
                 'num'     => $seat['num'],
                 'blocked' => $seat['blocked'],
+                'reason'  => $seat['reason'],
                 'section' => $names[$seat['ticketid']] ?? '',
             ];
         }
@@ -789,7 +805,8 @@ class SeatplanLayout
                 'row'     => mb_substr(trim((string) ($seat['row'] ?? '')), 0, 5),
                 'num'     => self::number($seat['num'] ?? ''),
                 'blocked' => !empty($seat['blocked']),
-                'section' => mb_substr((string) ($seat['section'] ?? ''), 0, 255),
+                'reason'  => empty($seat['blocked']) ? '' : self::reason($seat['reason'] ?? ''),
+                'section' =>mb_substr((string) ($seat['section'] ?? ''), 0, 255),
             ];
         }
 

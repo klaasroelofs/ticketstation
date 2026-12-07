@@ -154,9 +154,18 @@ $chartCanvas     = SeatChart::canvas($chartSettings, $this->seats, $chartBackgro
                             {
                                 $seatClass .= ' seat-mine';
                             }
+
+                            // Why it is blocked: in the seat's tooltip and in the confirmation.
+                            $reason = $blocked && ! $taken ? (string) $row->block_reason : '';
+                            $tip    = $reason !== ''
+                                ? $row->row_name . $row->seatid . "\n" . Text::_('COM_TICKETSTATION_SEATS_BLOCKED') . ': ' . $reason
+                                : '';
                             ?>
                             <div id="seat-<?= (int) $row->id ?>" class="<?= $seatClass ?>"
                                  data-mine="<?= $mine ? '1' : '0' ?>" data-taken="<?= $taken ? '1' : '0' ?>" data-blocked="<?= $blocked ? '1' : '0' ?>"
+                                 <?php if ($tip !== '') : ?>
+                                     data-reason="<?= htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') ?>" data-ts-tip="<?= htmlspecialchars($tip, ENT_QUOTES, 'UTF-8') ?>"
+                                 <?php endif; ?>
                                  style="<?= SeatChart::seatStyle($row, $chartCanvas) . $background . $style ?>">
                                 <?php if ((int) $row->type === 1) : ?>
                                     <?= htmlspecialchars($row->row_name . $row->seatid, ENT_QUOTES, 'UTF-8') ?>
@@ -240,8 +249,17 @@ $chartCanvas     = SeatChart::canvas($chartSettings, $this->seats, $chartBackgro
                     return;
                 }
 
-                if ($seat.data('blocked') == 1 && !window.confirm(<?= json_encode(Text::_('COM_TICKETSTATION_RESERVATION_BOOK_BLOCKED_CONFIRM')) ?>)) {
-                    return;
+                if ($seat.data('blocked') == 1) {
+                    var question = <?= json_encode(Text::_('COM_TICKETSTATION_RESERVATION_BOOK_BLOCKED_CONFIRM')) ?>;
+                    var reason = $seat.attr('data-reason');
+
+                    if (reason) {
+                        question += '\n\n' + <?= json_encode(Text::_('COM_TICKETSTATION_SE_BLOCK_REASON')) ?> + ': ' + reason;
+                    }
+
+                    if (!window.confirm(question)) {
+                        return;
+                    }
                 }
 
                 var id = $seat.attr('id').replace('seat-', '');

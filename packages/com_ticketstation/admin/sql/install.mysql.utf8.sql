@@ -428,6 +428,7 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_seatplancoords` (
   `seatid` varchar(10) NOT NULL DEFAULT '0',
   `booked` tinyint(1) NOT NULL DEFAULT '0',
   `blocked` tinyint(1) NOT NULL DEFAULT '0',
+  `block_reason` varchar(255) NOT NULL DEFAULT '',
   `parent` int(11) NOT NULL DEFAULT '0',
   `type` tinyint(1) NOT NULL DEFAULT '1',
   `width` int(11) NOT NULL,

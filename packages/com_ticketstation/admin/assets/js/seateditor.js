@@ -175,7 +175,7 @@
 
         return Object.assign({
             id: 0, x: 0, y: 0, w: S.settings.seat_width, h: S.settings.seat_height, row: '', num: 0,
-            ticketid: ownerId, blocked: false, type: 1, locked: false, ordercode: '', scanned: false
+            ticketid: ownerId, blocked: false, reason: '', type: 1, locked: false, ordercode: '', scanned: false
         }, values, {uid: uid, key: 's' + uid});
     }
 
@@ -574,7 +574,9 @@
             var c = seatColours(seat);
 
             byKey.set(seat.key, seat);
-            html += '<div class="ts-se-seat' + (sel.has(seat.key) ? ' is-selected' : '') + (seat.locked ? ' is-locked' : '') + '" data-key="' + seat.key + '" style="left:' + seat.x + 'px;top:' + seat.y + 'px;width:' + seat.w + 'px;height:' + seat.h + 'px;background:#' + c.bg + ';border-color:#' + c.bd + ';color:#' + c.fg + ';font-size:' + fontSize(seat.w, seat.h) + 'px">' + esc(seatLabel(seat)) + '</div>';
+            var title = seat.blocked && seat.reason ? ' title="' + esc(T('BLOCKED') + ': ' + seat.reason) + '"' : '';
+
+            html += '<div class="ts-se-seat' + (sel.has(seat.key) ? ' is-selected' : '') + (seat.locked ? ' is-locked' : '') + '" data-key="' + seat.key + '"' + title + ' style="left:' + seat.x + 'px;top:' + seat.y + 'px;width:' + seat.w + 'px;height:' + seat.h + 'px;background:#' + c.bg + ';border-color:#' + c.bd + ';color:#' + c.fg + ';font-size:' + fontSize(seat.w, seat.h) + 'px">' + esc(seatLabel(seat)) + '</div>';
         });
 
         els.items.innerHTML = html;
@@ -851,6 +853,7 @@
                 field(T('KIND'), selectInput('data-seat="ticketid"', kindOptions(), seat.ticketid, dis)) +
                 (seat.locked ? '' : categoryNote(seat.ticketid)) +
                 field(T('STATUS'), selectInput('data-seat="blocked"', [[0, T('FREE')], [1, T('BLOCKED')]], seat.blocked ? 1 : 0, dis)) +
+                (seat.blocked ? field(T('BLOCK_REASON'), textInput('data-seat="reason"', seat.reason, ' maxlength="255"')) : '') +
                 '<div class="ts-se-grid2">' +
                     field('X', numberInput('data-seat="x" min="0"', seat.x)) +
                     field('Y', numberInput('data-seat="y" min="0"', seat.y)) +
@@ -865,6 +868,13 @@
             var sameRow = seats.every(function (s) {
                 return s.row === first.row;
             });
+            // The reason field applies to the blocked seats of the selection.
+            var blocked = seats.filter(function (s) {
+                return s.blocked && !s.locked;
+            });
+            var sameReason = blocked.every(function (s) {
+                return s.reason === blocked[0].reason;
+            });
 
             html += section(T('SEATS'),
                 '<div class="ts-se-inline">' +
@@ -874,6 +884,9 @@
                     '<button type="button" class="btn btn-outline-secondary" data-action="set-free">' + esc(T('FREE')) + '</button>' +
                     '<button type="button" class="btn btn-outline-secondary" data-action="set-blocked">' + esc(T('BLOCKED')) + '</button>' +
                 '</div></div>' +
+                (blocked.length ? field(T('BLOCK_REASON'),
+                    textInput('data-bulk="reason"', sameReason ? blocked[0].reason : '', ' maxlength="255" placeholder="' + esc(sameReason ? '' : T('MIXED')) + '"'),
+                    esc(T('BLOCK_REASON_HINT', blocked.length))) : '') +
                 '<div class="ts-se-inline">' +
                     field(T('ROW_NAME'), textInput('data-bulk="row"', sameRow ? first.row : '', ' maxlength="5" placeholder="' + esc(sameRow ? '' : T('MIXED')) + '"')) +
                 '</div>' +
@@ -1224,7 +1237,7 @@
             }),
             colours: colours,
             seats: S.seats.map(function (s) {
-                return {id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, row: s.row, num: s.num, ticketid: s.ticketid, blocked: s.blocked ? 1 : 0};
+                return {id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, row: s.row, num: s.num, ticketid: s.ticketid, blocked: s.blocked ? 1 : 0, reason: s.blocked ? s.reason : ''};
             }),
             deleted: S.deleted
         };
@@ -1801,7 +1814,7 @@
 
         change(function () {
             seats.forEach(function (s) {
-                var copy = newSeat({x: s.x, y: s.y + dy, w: s.w, h: s.h, row: nextRow(s.row), num: s.num, ticketid: s.ticketid, blocked: s.blocked, type: s.type});
+                var copy = newSeat({x: s.x, y: s.y + dy, w: s.w, h: s.h, row: nextRow(s.row), num: s.num, ticketid: s.ticketid, blocked: s.blocked, reason: s.reason, type: s.type});
 
                 copies.push(copy);
                 S.seats.push(copy);
@@ -1821,6 +1834,15 @@
     }
 
     /** Applies fn to the unlocked seats of the selection; locked seats are counted and skipped. */
+    /** Puts the cursor in the reason field after seats were blocked. */
+    function focusReason() {
+        var input = els.panel.querySelector('[data-seat="reason"], [data-bulk="reason"]');
+
+        if (input) {
+            input.focus();
+        }
+    }
+
     function editUnlocked(fn) {
         var seats = selectedSeats();
         var skipped = 0;
@@ -2064,6 +2086,8 @@
                     seat.row = String(value).slice(0, 5);
                 } else if (prop === 'blocked') {
                     seat.blocked = value === '1';
+                } else if (prop === 'reason') {
+                    seat.reason = String(value).trim().slice(0, 255);
                 } else if (prop === 'w' || prop === 'h') {
                     seat[prop] = clamp(int(value, 22), 4, 500);
                 } else if (prop === 'num') {
@@ -2072,6 +2096,11 @@
                     seat[prop] = Math.max(0, int(value, 0));
                 }
             });
+
+            if (prop === 'blocked' && seat.blocked) {
+                focusReason();
+            }
+
             return;
         }
 
@@ -2099,6 +2128,18 @@
 
         if (t.hasAttribute('data-bulk')) {
             var bulk = t.getAttribute('data-bulk');
+
+            // An emptied reason field clears the reason, so it comes before the check below.
+            if (bulk === 'reason') {
+                change(function () {
+                    selectedSeats().forEach(function (s) {
+                        if (s.blocked && !s.locked) {
+                            s.reason = String(value).trim().slice(0, 255);
+                        }
+                    });
+                });
+                return;
+            }
 
             if (value === '') {
                 return;
@@ -2220,6 +2261,7 @@
                 editUnlocked(function (s) {
                     s.blocked = true;
                 });
+                focusReason();
                 break;
             case 'renumber':
                 renumber();

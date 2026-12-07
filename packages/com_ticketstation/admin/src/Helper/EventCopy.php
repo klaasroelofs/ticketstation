@@ -197,6 +197,11 @@ class EventCopy
             $seat['orderid']  = 0;
             $seat['booked']   = (int) $seat['blocked'] === 1 ? 1 : 0;
 
+            if ((int) $seat['blocked'] !== 1)
+            {
+                $seat['block_reason'] = '';
+            }
+
             $columns ??= array_keys($seat);
             $rows[]    = implode(',', array_map(fn ($value) => $value === null ? 'NULL' : $db->quote($value), array_values($seat)));
 
