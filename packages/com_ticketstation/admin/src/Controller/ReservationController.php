@@ -207,7 +207,8 @@ class ReservationController extends BaseController
             'vat_percentage'      => $pricing['vat_percentage'],
             'requires_seat'       => 0,
             'orderdate'           => date('Y-m-d H:i:s'),
-            'ipaddress'           => $_SERVER['REMOTE_ADDR'] ?? '',
+            // Left empty: the request comes from the admin, not from the customer.
+            'ipaddress'           => '',
         ]));
 
         if (! $saved)
@@ -279,7 +280,8 @@ class ReservationController extends BaseController
             'requires_seat'       => 1,
             'seat_sector'         => $coordId,
             'orderdate'           => date('Y-m-d H:i:s'),
-            'ipaddress'           => $_SERVER['REMOTE_ADDR'] ?? '',
+            // Left empty: the request comes from the admin, not from the customer.
+            'ipaddress'           => '',
         ]);
 
         if (! $orderid)

@@ -61,6 +61,22 @@
     -webkit-user-select: none;
 }
 
+/* Chart turned 180 degrees (seatmap.js, backend reservation tool: seen from the other side).
+   Seats and shape labels are turned back, so their text stays upright. */
+.ts-chart.ts-chart--rotated {
+    transform: rotate(180deg);
+}
+
+.ts-chart--rotated .seat-element,
+.ts-chart--rotated .ts-chart__shape {
+    transform: rotate(180deg);
+}
+
+.ts-chart-zoom__btn[aria-pressed="true"] {
+    opacity: 1;
+    background: rgba(128, 128, 128, .25);
+}
+
 .ts-chart__bg {
     position: absolute;
     max-width: none;

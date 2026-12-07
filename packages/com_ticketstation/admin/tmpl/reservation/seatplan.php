@@ -119,7 +119,7 @@ $chartCanvas     = SeatChart::canvas($chartSettings, $this->seats, $chartBackgro
                 <?php endif; ?>
 
                 <div>
-                    <?= SeatChart::open($chartCanvas, $chartBackground, $chartSettings, $chartShapes, $this->seats) ?>
+                    <?= SeatChart::open($chartCanvas, $chartBackground, $chartSettings, $chartShapes, $this->seats, 'glassbox', true) ?>
                         <?php foreach ($this->seats as $row) :
                             $mine       = isset($mySeats[(int) $row->id]);
                             $lineHeight = '';

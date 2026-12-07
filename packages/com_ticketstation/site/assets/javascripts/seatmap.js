@@ -35,6 +35,65 @@
         scroll.scrollTop = cy * zoom - oy;
     }
 
+    // Turning the chart 180 degrees (only on charts with a data-ts-rotate button). The choice is
+    // remembered, so the next seat plan page opens the way the operator left it.
+    var ROTATE_KEY = 'ticketstation.seatchart.rotated';
+
+    function storedRotation() {
+        try {
+            return window.localStorage.getItem(ROTATE_KEY) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function setRotated(frame, rotated) {
+        var chart = frame.querySelector('.ts-chart');
+        var button = frame.querySelector('[data-ts-rotate]');
+
+        chart.classList.toggle('ts-chart--rotated', rotated);
+
+        if (button) {
+            button.setAttribute('aria-pressed', rotated ? 'true' : 'false');
+        }
+    }
+
+    function initRotation() {
+        if (storedRotation()) {
+            Array.prototype.forEach.call(document.querySelectorAll('.ts-chart-frame'), function (frame) {
+                if (frame.querySelector('[data-ts-rotate]')) {
+                    setRotated(frame, true);
+                }
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initRotation);
+    } else {
+        initRotation();
+    }
+
+    document.addEventListener('click', function (event) {
+        var rotate = event.target.closest('[data-ts-rotate]');
+
+        if (!rotate) {
+            return;
+        }
+
+        var frame = rotate.closest('.ts-chart-frame');
+        var rotated = !frame.querySelector('.ts-chart').classList.contains('ts-chart--rotated');
+
+        hideTip();
+        setRotated(frame, rotated);
+
+        try {
+            window.localStorage.setItem(ROTATE_KEY, rotated ? '1' : '0');
+        } catch (e) {
+            // Private mode: the chart still turns, it just is not remembered.
+        }
+    });
+
     document.addEventListener('click', function (event) {
         var button = event.target.closest('[data-ts-zoom]');
 

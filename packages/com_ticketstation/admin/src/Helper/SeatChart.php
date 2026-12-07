@@ -258,8 +258,9 @@ class SeatChart
      *
      * @param   object[]  $seats  Used for the smallest seat, which sets how far the chart may shrink.
      * @param   string    $id     Id of the canvas element (pages address the seats through it).
+     * @param   bool      $rotatable  Adds a button that turns the chart 180 degrees (seatmap.js remembers the choice).
      */
-    public static function open(array $canvas, ?array $background, ?object $settings, array $shapes, array $seats, string $id = 'glassbox'): string
+    public static function open(array $canvas, ?array $background, ?object $settings, array $shapes, array $seats, string $id = 'glassbox', bool $rotatable = false): string
     {
         $smallest = 0;
 
@@ -275,8 +276,14 @@ class SeatChart
         $vars = '--ts-chart-w:' . $canvas['width'] . ';--ts-chart-h:' . $canvas['height'] . ';--ts-chart-min:' . $minWidth . ';';
 
         $html  = '<div class="ts-chart-frame">';
-        $html .= '<div class="ts-chart-zoom" role="group">'
-            . '<button type="button" class="ts-chart-zoom__btn" data-ts-zoom="out" aria-label="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_OUT')) . '" title="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_OUT')) . '">&minus;</button>'
+        $html .= '<div class="ts-chart-zoom" role="group">';
+
+        if ($rotatable) {
+            $label = $esc(Text::_('COM_TICKETSTATION_SEATMAP_ROTATE'));
+            $html .= '<button type="button" class="ts-chart-zoom__btn ts-chart-zoom__rotate" data-ts-rotate aria-pressed="false" aria-label="' . $label . '" title="' . $label . '">&#x21BB;</button>';
+        }
+
+        $html .= '<button type="button" class="ts-chart-zoom__btn" data-ts-zoom="out" aria-label="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_OUT')) . '" title="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_OUT')) . '">&minus;</button>'
             . '<button type="button" class="ts-chart-zoom__btn" data-ts-zoom="fit" aria-label="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_FIT')) . '" title="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_FIT')) . '">&#x2922;</button>'
             . '<button type="button" class="ts-chart-zoom__btn" data-ts-zoom="in" aria-label="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_IN')) . '" title="' . $esc(Text::_('COM_TICKETSTATION_SEATMAP_ZOOM_IN')) . '">+</button>'
             . '</div>';

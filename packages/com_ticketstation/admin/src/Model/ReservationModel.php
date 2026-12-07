@@ -310,7 +310,8 @@ class ReservationModel extends BaseDatabaseModel
         $table = $this->getTable('Clients');
 
         $data['published']  = 1;
-        $data['ipaddress']  = $_SERVER['REMOTE_ADDR'] ?? '';
+        // Left empty: the request comes from the admin, not from the customer.
+        $data['ipaddress']  = '';
 
         if (! $table->bind($data) || ! $table->check() || ! $table->store())
         {
