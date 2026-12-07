@@ -14,7 +14,9 @@ defined('_JEXEC') or die;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
+use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
+use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\YesNoSwitch;
 
@@ -45,6 +47,14 @@ class HtmlView extends BaseHtmlView
         ToolBarHelper::deleteList();
         ToolbarHelper::custom('','spacer');
         ToolbarHelper::custom('controlpanel', 'icon-home', '', 'COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT', false);
+
+        // The scanning page itself is on the website, the same link as in the Quick links module
+        Toolbar::getInstance('toolbar')
+            ->linkButton('scanpage', 'COM_TICKETSTATION_SCANNING_SCANPAGE')
+            ->url(Uri::root() . 'index.php?option=com_ticketstation&view=ticketscanning')
+            ->icon('fa fa-qrcode')
+            ->target('blank');
+
         Docs::toolbarButton('scanning');
 
         $items = $this->get('list');
