@@ -222,7 +222,7 @@ $backgroundStyle = [TicketstationFunctions::class, 'backgroundImageStyle'];
                                         <dt><?= Text::_('COM_TICKETSTATION_START_TIME'); ?></dt>
                                         <dd><?= Text::sprintf('COM_TICKETSTATION_TIME_OCLOCK', date('H:i', strtotime($row->startdate))); ?></dd>
 
-                                        <?php if (trim((string) $row->doors_open) !== '') { ?>
+                                        <?php if ($this->config->show_doors_open_eventlist == 1 && trim((string) $row->doors_open) !== '') { ?>
                                             <dt><?= Text::_('COM_TICKETSTATION_DOORS_OPEN'); ?></dt>
                                             <dd><?= Text::sprintf('COM_TICKETSTATION_TIME_OCLOCK', htmlspecialchars($row->doors_open, ENT_QUOTES, 'UTF-8')); ?></dd>
                                         <?php } ?>

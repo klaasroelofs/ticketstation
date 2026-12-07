@@ -101,6 +101,10 @@ class HtmlView extends BaseHtmlView {
 
         $lists['show_price_eventlist'] = $switch('show_price_eventlist', $config->show_price_eventlist);
 
+        $lists['show_doors_open_eventlist'] = $switch('show_doors_open_eventlist', $config->show_doors_open_eventlist);
+
+        $lists['show_doors_open_ticketpage'] = $switch('show_doors_open_ticketpage', $config->show_doors_open_ticketpage);
+
         $lists['show_venue'] = $switch('show_venue', $config->show_venue);
 
         $lists['show_venue_address'] = $switch('show_venue_address', $config->show_venue_address);

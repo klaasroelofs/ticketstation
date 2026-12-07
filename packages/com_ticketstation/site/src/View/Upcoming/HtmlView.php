@@ -32,7 +32,7 @@ class HtmlView extends BaseHtmlView {
         $app 	 = Factory::getApplication();
 
         $this->config = (new Config)->getPartialConfig([
-            'show_waitinglist', 'dateformat', 'priceformat', 'valuta', 'show_quantity_eventlist', 'show_price_eventlist', 'show_venue', 'show_venue_address', 'show_venue_website', 'transactioncosts', 'transcosts', 'variable_transcosts',
+            'show_waitinglist', 'dateformat', 'priceformat', 'valuta', 'show_quantity_eventlist', 'show_price_eventlist', 'show_doors_open_eventlist', 'show_venue', 'show_venue_address', 'show_venue_website', 'transactioncosts', 'transcosts', 'variable_transcosts',
         ]);
 
         $items      = $this->get('list');

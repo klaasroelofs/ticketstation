@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_config` (
   `show_available_tickets` tinyint(1) NOT NULL,
   `show_quantity_eventlist` tinyint(1) NOT NULL,
   `show_price_eventlist` tinyint(1) NOT NULL,
+  `show_doors_open_eventlist` tinyint(1) NOT NULL DEFAULT 1,
+  `show_doors_open_ticketpage` tinyint(1) NOT NULL DEFAULT 1,
   `companyname` varchar(255) NOT NULL,
   `address1` varchar(255) NOT NULL,
   `address2` varchar(255) NOT NULL,
