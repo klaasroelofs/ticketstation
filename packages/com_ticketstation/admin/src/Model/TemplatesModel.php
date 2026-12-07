@@ -71,45 +71,7 @@ class TemplatesModel extends BaseDatabaseModel
             return false;
         }
 
-
-//        // Bind the data.
-//        if (!$table->bind($data)) {
-//            Factory::getApplication()->enqueueMessage('Bind failed', 'error');
-//            //$this->setError($table->getError());
-//            return false;
-//        }
-//
-//        // Check the data.
-//        if (!$table->check()) {
-//            Factory::getApplication()->enqueueMessage('Check failed', 'error');
-//            //$this->setError($table->getError());
-//            return false;
-//        }
-//
-//        // Store the data.
-//        try {
-//            $table->store($data);
-//        }
-//        catch (\Exception $e) {
-//            Factory::getApplication()->enqueueMessage($e->getMessage(), 'error');
-//            return false;
-//        }
-
-
-//        if (!$table->store()) {
-//            Factory::getApplication()->enqueueMessage('Store failed', 'error');
-//            $this->setError($table->getError());
-//            return false;
-//        }
-
-        $this->mailid = $data['mailid'];
-
         return true;
 
-    }
-
-    function getMailID()
-    {
-        return $this->mailid;
     }
 }

@@ -14,7 +14,6 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Client\ClientHelper;
 use Joomla\CMS\Factory;
 use Joomla\Filesystem\File;
-use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Pagination\Pagination;
 use Joomla\Database\DatabaseQuery;
@@ -1863,40 +1862,6 @@ class BoxofficeModel extends ListModel
         return true;
     }
 
-    function updateOrderDetails($additionals, $post)
-    {
-
-        if (empty($additionals) || empty($post))
-        {
-            return false;
-        }
-
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = $db->getQuery(true);
-
-        $fields = [
-            $db->quoteName('required_information') . ' = ' . $db->quote($additionals),
-        ];
-
-        $conditions = [
-            $db->quoteName('orderid') . ' = ' . $post['orderid'],
-        ];
-
-        $query->update($db->quoteName('#__ticketstation_orders'))->set($fields)->where($conditions);
-
-        $db->setQuery($query);
-
-        $result = $db->execute();
-
-        if ( ! $result)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
     function getConfig()
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
@@ -1927,7 +1892,6 @@ class BoxofficeModel extends ListModel
                 $ordercode = $cid[$i];
 
                 ## Start the API to process everything.
-                require_once JPATH_ADMINISTRATOR . '/components/com_ticketstation/src/Helper/PaymentAPI.php';
                 $newProcess = new PaymentAPI((int) $ordercode);
 
                 ## Set order to paid:
@@ -2157,7 +2121,6 @@ class BoxofficeModel extends ListModel
 
 				$db->execute();
 
-                require_once JPATH_ADMINISTRATOR . '/components/com_ticketstation/src/Helper/PaymentAPI.php';
                 $processor = new PaymentAPI((int) $row->ordercode);
                 $message   = new eTicketsMessage;
 

@@ -12,15 +12,11 @@ namespace Ticketstation\Component\Ticketstation\Administrator\Model;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
-use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Pagination\Pagination;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
-use Joomla\CMS\Uri\Uri;
 use Joomla\Utilities\ArrayHelper;
-use Joomla\CMS\Client\ClientHelper;
-use Joomla\Filesystem\File;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketcleaner;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
 

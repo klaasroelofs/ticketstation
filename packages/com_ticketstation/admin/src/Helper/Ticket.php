@@ -12,7 +12,6 @@ namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 use Joomla\CMS\Client\ClientHelper;
 use Joomla\CMS\Factory;
 use Joomla\Filesystem\File;
-use Joomla\CMS\Uri\Uri;
 
 defined('_JEXEC') or die;
 
@@ -219,30 +218,4 @@ class Ticket
         return true;
     }
 
-    /**
-     * Laoding all tickets for a specific venue.
-     *
-     * @param $id
-     *
-     * @return mixed
-     *
-     * @since 3.5.4
-     */
-    public function getTicketsByVenue($id)
-    {
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = $db->getQuery(true)
-            ->select(['v.*', 't.ticketname', 't.ticketdate', 't.ticketprice', 't.ticketid AS tid'])
-            ->from($db->quoteName('#__ticketstation_venues', 'v'))
-            ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 't') . ' ON ' . $db->quoteName('v.id') . ' = ' . $db->quoteName('t.venue'))
-            ->where($db->quoteName('t.parent') . " = 0")
-            ->where($db->quoteName('v.id') . " = " . (int) $id)
-            ->where($db->quoteName('t.published') . " = 1")
-            ->order('t.ticketdate ASC');
-
-        $db->setQuery($query);
-
-        return $db->loadObjectList();
-    }
 }

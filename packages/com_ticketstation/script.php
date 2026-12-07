@@ -58,6 +58,19 @@ class com_ticketstationInstallerScript extends InstallerScript
         '/administrator/components/com_ticketstation/assets/fonts/pdf/ralewayb.json',
         '/administrator/components/com_ticketstation/assets/fonts/pdf/opensans.json',
         '/administrator/components/com_ticketstation/assets/fonts/pdf/opensansb.json',
+        // Table classes that nothing loaded (the screens use CouponTable, EventTable, TicketTable,
+        // direct queries on the seat coordinates and the site OrderTable).
+        '/administrator/components/com_ticketstation/src/Table/CouponsTable.php',
+        '/administrator/components/com_ticketstation/src/Table/EventsTable.php',
+        '/administrator/components/com_ticketstation/src/Table/TicketsTable.php',
+        '/administrator/components/com_ticketstation/src/Table/SeatplancoordsTable.php',
+        '/components/com_ticketstation/src/Table/OrderseatedTable.php',
+        // Images and a sound that nothing showed or played.
+        '/components/com_ticketstation/assets/images/ajax-loader.gif',
+        '/components/com_ticketstation/assets/images/ajaxloader.gif',
+        '/components/com_ticketstation/assets/images/loading.gif',
+        '/components/com_ticketstation/assets/images/ideal-logo-1024.webp',
+        '/components/com_ticketstation/assets/sounds/error2.mp3',
     ];
 
     protected $deleteFolders = [
@@ -76,6 +89,10 @@ class com_ticketstationInstallerScript extends InstallerScript
         '/administrator/components/com_ticketstation/src/Helper/cache',
         // FPDF, replaced by TCPDF in 2.34.0 (FPDI stays).
         '/components/com_ticketstation/vendor/setasign/fpdf',
+        // Mollie logos that the Mollie plugin installed but never showed; the plugin has no media
+        // folder any more, and its update does not remove the old one (the package updates the
+        // component, so it is cleaned up here).
+        '/media/plg_ticketstationpayment_mollie',
     ];
 
     public function postflight($type, $parent)

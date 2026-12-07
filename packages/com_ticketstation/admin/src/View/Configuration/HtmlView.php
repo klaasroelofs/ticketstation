@@ -240,21 +240,6 @@ class HtmlView extends BaseHtmlView {
 
         $lists['dateformat']   = $formatInput('dateformat', $dateformats, (string) $config->dateformat, 'd-m-Y');
         $lists['time_format']  = $formatInput('time_format', $timeformats, (string) $config->time_format, 'H:i');
-        /*
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = "SELECT emailid AS id, mailsubject AS name FROM #__ticketstation_emails";
-        $db->setQuery($query);
-
-        $email[] = HTMLHelper::_('select.option', '0', Text::_('COM_TICKETSTATION_PLS_SELECT'), 'id', 'name');
-        $email   = array_merge($email, $db->loadObjectList());
-
-        ## Creating a list for the activation email.
-        $lists['activation_email'] = HTMLHelper::_('select.genericlist', $email, 'activation_email', 'class="input" ="1" ', 'id', 'name', intval($config->activation_email));
-
-        ## Creating the list for terms of service page.
-        $lists['tos_tpl'] = HTMLHelper::_('select.genericlist', $email, 'tos_tpl', 'class="input" ="1" ', 'id', 'name', intval($config->tos_tpl));
-        */
 
         // This screen binds every field manually (Table::bind($post)), not via a real Joomla
         // Form-driven view, so there's no existing form to attach a media field to. A small

@@ -192,22 +192,6 @@ class VenuesModel extends BaseDatabaseModel
         return $this->venue;
     }
 
-    function getLastEntry()
-    {
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = $db->getQuery(true);
-
-        $query->select('MAX(id)');
-        $query->from($db->quoteName('#__ticketstation_venues'));
-
-        $db->setQuery($query);
-        $result = $db->loadResult();
-
-        return $result;
-
-    }
-
     function remove($cid = array())
     {
         $db = Factory::getContainer()->get('DatabaseDriver');

@@ -14,16 +14,13 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\HTML\HTMLHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Amount;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatOrphans;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanSettings;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Site\Model\OrderModel;
-use Ticketstation\Component\Ticketstation\Site\Model\SeatedeventModel;
 
 /**
  * Ticketstation Orderseated Controller
@@ -264,64 +261,6 @@ class OrderseatedController extends BaseController {
             'seats' => array_map(fn ($seat) => (int) $seat->id, $orphans),
         ]);
         exit();
-    }
-
-    function loadCart(){
-
-        ## Getting the global DB session
-        $session = Factory::getApplication()->getSession();
-        $session_ordercode = $session->get('ordercode');
-
-        ## Total for this order:
-        $totals     = OrderTotals::get($session->get('ordercode'), true);
-        $ordertotal = $totals->subtotal;
-
-        $db     = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = 'SELECT *
-				  FROM #__ticketstation_orders
-				  WHERE ordercode = '.$session_ordercode.'
-				  GROUP BY eventid';
-
-        $db->setQuery($query);
-        $tickets = $db->loadObjectList();
-
-        $query = 'SELECT *
-				  FROM #__ticketstation_orders
-				  WHERE ordercode = '.$session_ordercode.'';
-
-        $db->setQuery($query);
-        $orders = $db->loadObjectList();
-
-        ## Making the query for showing all the clients in list function
-        $query = 'SELECT priceformat, valuta FROM #__ticketstation_config WHERE configid = 1';
-
-        $db->setQuery($query);
-        $config = $db->loadObject();
-
-        if(count($orders) == 0) {
-
-            echo '<em>'. Text::_( 'COM_TICKETSTATION_EMPTY_CART' ) .'</em>';
-
-        }else{
-
-            echo '<div style="float:left; width:60%;">';
-            echo Text::plural('COM_TICKETSTATION_N_SEATS', count($orders));
-            echo '</div>';
-            echo '<div style="float:right; width:39%; text-align:right;">';
-            echo (new TicketstationFunctions)->showprice($config->priceformat, $ordertotal, $config->valuta);
-            echo '</div>';
-
-        }
-
-        echo '<div style="width:100%; clear:both; margin:15px 0px 5px 0px; padding-top:10px; font-size:90%;">';
-        echo '<em>';
-        if( count($tickets) > 1 ){
-            echo Text::_( 'COM_TICKETSTATION_MORE_THAN_ONE_EVENT' );
-        }
-        echo '</em>';
-        echo '</div>';
-
     }
 
     /**

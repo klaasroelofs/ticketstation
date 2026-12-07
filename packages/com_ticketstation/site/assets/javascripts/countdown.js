@@ -23,13 +23,6 @@ function initializeClock(id, deadline, remaining) {
         ? Date.now() + remaining * 1000
         : parseDate(deadline);
 
-    /*
-    const now = new Date();
-    SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.sssXXX");
-    String endtime = format.format(deadline);
-    String strnow = format.format(now)
-    */
-
     const daysSpan = document.getElementById('days'+id);
     const hoursSpan = document.getElementById('hours'+id);
     const minutesSpan = document.getElementById('minutes'+id);

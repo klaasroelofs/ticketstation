@@ -472,14 +472,6 @@ class eTicketsMessage
         return $this;
     }
 
-    public function showMessageVariables()
-    {
-        $result = [];
-        $this->setDefaultVariables();
-
-        return $this->variables;
-    }
-
     /**
      * Prepares and sends the final email.
      *
@@ -565,11 +557,6 @@ class eTicketsMessage
     public function showMessage()
     {
         return $this->getBody();
-    }
-
-    public function showHeader()
-    {
-        return $this->getSubject();
     }
 
     /**

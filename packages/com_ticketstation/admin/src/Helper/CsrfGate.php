@@ -70,9 +70,9 @@ class CsrfGate
         // "view=..." page request that carries no explicit controller= param.
         'display' => ['display'],
 
-        'cart'         => ['showtos', 'refresh'],
+        'cart'         => ['refresh'],
         'order'        => ['updateavailable', 'updatecart', 'itemcount'],
-        'orderseated'  => ['loadseat', 'loadcart'],
+        'orderseated'  => ['loadseat'],
 
         // Payment-provider webhook / browser redirect-back endpoints: these are
         // never a form submission from our own UI and can never carry a Joomla

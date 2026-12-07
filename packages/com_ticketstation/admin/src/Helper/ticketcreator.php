@@ -19,8 +19,6 @@ use Endroid\QrCode\Writer\SvgWriter;
 use Joomla\CMS\Factory;
 
 use Joomla\Filesystem\File;
-use Joomla\CMS\Language\Text;
-use Joomla\CMS\Uri\Uri;
 
 defined('_JEXEC') or die;
 
@@ -186,53 +184,6 @@ class ticketcreator
             ## The uploaded design (JPG or PDF), stretched over the whole page.
             TicketDesign::draw($pdf, $order->ticketid);
         }
-
-        /*######## THIS IS THE PART THAT WILL COME FROM THE XML FILE #########
-
-        $form_data = json_decode($order->required_information);
-
-        ## For now it is not yet possible to have more then one xml file.
-        $xml_form = Uri::root() . '/components/com_ticketstation/models/forms/information.xml';
-
-        ## Check if it realy there:
-        if(file_exists($xml_form))
-        {
-            $xml_data = simplexml_load_file($xml_form);
-        }
-
-        ## Getting the JForm part:
-        $form = Form::getInstance('adminForm', $xml_form);
-
-        foreach ($form->getFieldset($fieldset->name) as $field):
-
-            ## Getting the position for the specific field:
-            foreach ($xml_data->fieldset->field as $xml)
-            {
-                if($xml['name'] == $field->name)
-                {
-                    $pdf_position = $xml['pdf_position'];
-                    $pdf_fontsize = $xml['pdf_fontsize'];
-                    $pdf_fontcolor = $xml['pdf_fontcolor'];
-                }
-            }
-
-            ## Get the field name:
-            $item = $field->name;
-            $value_to_show = $form_data->$item->$item;
-
-            $position = explode("-", $pdf_position);
-            $font_color = explode("-", $pdf_fontcolor);
-
-            $pdf->SetFont($this->font, '', $fontsize);
-            $pdf->SetTextColor($font_color[0], $font_color[1], $font_color[2]);
-            $pdf->SetXY($position[0], $position[1]);
-
-            ## Writing the eventname on the ticket now.
-            $pdf->Write(0, PdfEncoding::text($value_to_show));
-
-        endforeach;
-
-        ######## END OF PRINTING REQUIRED DATA ON THE TICKETS ##########*/
 
         ## EVENTNAME
         if(strpos($order->eventname_position, '-') !== false)

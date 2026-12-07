@@ -149,10 +149,6 @@
     font-weight: bold;
     text-shadow: 2px 2px 2px #eee;
     z-index: 1;
-    /*background-image: linear-gradient(rgba(255,255,255,0.7), rgba(255,255,255,0.7)), url('/components/com_ticketmaster/assets/images/scanQR.jpg');
-    box-shadow: 0 0 10px 3px #444;
-    border: 3px solid #333;
-    border-radius: 10px;*/
 }
 
 #manualentrycontainer {

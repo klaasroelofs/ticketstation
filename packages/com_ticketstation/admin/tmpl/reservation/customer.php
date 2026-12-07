@@ -7,7 +7,6 @@
  * @license     GNU General Public License version 3; see LICENSE
  */
 
-use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use \Joomla\CMS\HTML\HTMLHelper;

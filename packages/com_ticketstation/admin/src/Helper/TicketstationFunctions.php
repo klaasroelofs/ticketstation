@@ -73,49 +73,6 @@ class TicketstationFunctions
         return Price::format($price, $currency);
     }
 
-    public static function showmonth($holder)
-    {
-
-        if ($holder == 1) {
-            $month = Text::_('COM_TICKETSTATION_JANUARY');
-        }
-        if ($holder == 2) {
-            $month = Text::_('COM_TICKETSTATION_FEBRUARY');
-        }
-        if ($holder == 3) {
-            $month = Text::_('COM_TICKETSTATION_MARCH');
-        }
-        if ($holder == 4) {
-            $month = Text::_('COM_TICKETSTATION_APRIL');
-        }
-        if ($holder == 5) {
-            $month = Text::_('COM_TICKETSTATION_MAY');
-        }
-        if ($holder == 6) {
-            $month = Text::_('COM_TICKETSTATION_JUNE');
-        }
-        if ($holder == 7) {
-            $month = Text::_('COM_TICKETSTATION_JULY');
-        }
-        if ($holder == 8) {
-            $month = Text::_('COM_TICKETSTATION_AUGUST');
-        }
-        if ($holder == 9) {
-            $month = Text::_('COM_TICKETSTATION_SEPTEMBER');
-        }
-        if ($holder == 10) {
-            $month = Text::_('COM_TICKETSTATION_OCTOBER');
-        }
-        if ($holder == 11) {
-            $month = Text::_('COM_TICKETSTATION_NOVEMBER');
-        }
-        if ($holder == 12) {
-            $month = Text::_('COM_TICKETSTATION_DECEMBER');
-        }
-
-        return $month;
-    }
-
     public static function scanResult($result)
     {
 

@@ -13,13 +13,9 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
-use Joomla\CMS\Pagination\Pagination;
-use Joomla\Database\DatabaseQuery;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Confirmation;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\Coupon;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\User;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\WaitingList;
 
 /**

@@ -10,8 +10,6 @@
 namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 
 use Joomla\CMS\Factory;
-use Joomla\CMS\Language\Text;
-use Joomla\CMS\Uri\Uri;
 use stdClass;
 
 defined('_JEXEC') or die;
@@ -305,26 +303,6 @@ class PaymentAPI
         return true;
     }
 
-    public function getPaymentState()
-    {
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = $db->getQuery(true)
-            ->select(array('COUNT(orderid) AS total'))
-            ->from($db->quoteName('#__ticketstation_orders'))
-            ->where($db->quoteName('ordercode') . " = " . $db->quote($this->ordercode))
-            ->where($db->quoteName('paid') . ' != 1');
-
-        $db->setQuery($query);
-        $status = $db->loadObject();
-
-        if ($status->total > 0) {
-            return false;
-        }
-
-        return true;
-    }
-
     ## sending the tickets to the customer fed by the ordercode
     public function sendTickets()
     {
@@ -534,11 +512,6 @@ class PaymentAPI
     public function getOrderCount()
     {
         return $this->orderCount;
-    }
-
-    public function getOrderData()
-    {
-        return $this->orderData;
     }
 
     public function getUserInformation()

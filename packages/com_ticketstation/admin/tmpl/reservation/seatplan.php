@@ -14,7 +14,6 @@
  * "pick a price per seat" step that the frontend has for row/section tickets is out of scope.
  */
 
-use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;

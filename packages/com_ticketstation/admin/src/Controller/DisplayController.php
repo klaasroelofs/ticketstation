@@ -12,7 +12,6 @@ namespace Ticketstation\Component\Ticketstation\Administrator\Controller;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\MVC\Controller\BaseController;
-use Joomla\CMS\Uri\Uri;
 
 /**
  * Default Controller of Ticketstation component

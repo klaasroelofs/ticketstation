@@ -14,15 +14,8 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Plugin\PluginHelper;
-use Joomla\CMS\Router\Route;
-use Ticketstation\Component\Ticketstation\Administrator\Helper;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\Amount;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\CustomerNote;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Site\Service\CartPage;
 
 /**
@@ -41,33 +34,6 @@ class CartController extends BaseController
 
         $this->ordercode = $jinput->get('ordercode', '0', 'int');
         $this->remark    = $jinput->get('content', '', 'raw');
-    }
-
-    /**
-     * Loading the terms and conditions in the cart page.
-     *
-     * @since 1.0.0
-     */
-    function showTos()
-    {
-        // Todo Rebuild to message system
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $query = $db->getQuery(true)
-            ->select('*')
-            ->from($db->quoteName('#__ticketstation_emails'))
-            ->where($db->quoteName('emailid') . ' = 50');
-
-        $db->setQuery($query);
-
-        $data = $db->loadObject();
-
-        $content = '<h3>' . $data->mailsubject . '</h3>';
-        $content .= '<p>' . $data->mailbody . '</p>';
-
-        echo $content;
-
-        exit();
     }
 
     /**

@@ -7,7 +7,6 @@
  * @license     GNU General Public License version 3; see LICENSE
  */
 
-use Joomla\CMS\Component\ComponentHelper;
 use \Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Button\PublishedButton;
 use Joomla\CMS\Factory;

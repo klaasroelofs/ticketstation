@@ -10,10 +10,6 @@
 namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 
 use Joomla\CMS\Factory;
-use Joomla\Filesystem\File;
-use Joomla\CMS\Language\Text;
-use Joomla\CMS\Uri\Uri;
-use stdClass;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\eTicketsMessage;
 
 defined('_JEXEC') or die;
@@ -37,8 +33,6 @@ class SendTicketCopy
     function send()
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
-
-        require_once __DIR__ . '/PaymentAPI.php';
 
         $payment_helper = new PaymentAPI((int) $this->eid);
 
@@ -67,8 +61,6 @@ class SendTicketCopy
         $attachment = count($info) > 1 ? Tickets::combinedPath($this->eid) : Tickets::singlePath($this->eid);
 
         $user = $payment_helper->getUserInformation();
-
-        require_once __DIR__ . '/eTicketsMessage.php';
 
         $message = new eTicketsMessage;
 

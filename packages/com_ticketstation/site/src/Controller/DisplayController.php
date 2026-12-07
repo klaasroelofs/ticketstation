@@ -69,18 +69,4 @@ class DisplayController extends BaseController {
 
         return $view;
     }
-/**
-    public function display($cachable = false, $urlparams = array()) {
-        $app = Factory::getApplication();
-        $document = $app->getDocument();
-        $viewName = $this->input->getCmd('view', 'login');
-        $viewFormat = $document->getType();
-
-        $view = $this->getView($viewName, $viewFormat);
-	    $view->setModel($this->getModel('Message'), true);
-
-        $view->document = $document;
-        $view->display();
-    }
-*/
 }

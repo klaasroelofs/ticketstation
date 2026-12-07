@@ -10,8 +10,6 @@
 namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 
 use Joomla\CMS\Factory;
-use Joomla\Filesystem\File;
-use Joomla\CMS\Language\Text;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\eTicketsMessage;
 
 defined('_JEXEC') or die;
@@ -74,8 +72,6 @@ class SendonPayment
         {
             $paymentstatus = '<span style="font-color=#006600;">'.TicketLanguage::_('COM_TICKETSTATION_ORDERSTATUS_PAID').'</span>';
         }
-
-        require_once __DIR__ . '/eTicketsMessage.php';
 
         $message = new eTicketsMessage();
 

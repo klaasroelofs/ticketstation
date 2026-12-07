@@ -9,10 +9,8 @@
 
 namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 
-use Joomla\CMS\Client\ClientHelper;
 use Joomla\CMS\Factory;
 use Joomla\Filesystem\File;
-use Joomla\CMS\Uri\Uri;
 use Joomla\Database\QueryInterface;
 
 defined('_JEXEC') or die;
