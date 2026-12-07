@@ -90,7 +90,7 @@ $progress = function (int $done, int $total, string $title, string $complete = '
 
                     <!-- The filters, behind the Filter Options button; open while one of them is on. -->
                     <div class="js-stools-container-filters clearfix<?= $filtersOn ? ' js-stools-container-filters-visible' : ''; ?>">
-                        <?php foreach (['events', 'paid', 'method', 'sent', 'scanned', 'discount', 'blocked', 'confirmed'] as $name) { ?>
+                        <?php foreach (['events', 'tickets', 'paid','method', 'sent', 'scanned', 'discount', 'blocked', 'confirmed'] as $name) { ?>
                             <div class="js-stools-field-filter"><?= $this->lists[$name]; ?></div>
                         <?php } ?>
                         <div class="js-stools-field-filter">
@@ -111,8 +111,8 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                 <?php if ($this->summary->orders > 0) { ?>
                     <p class="text-muted small mb-2" aria-live="polite">
                         <?= Text::sprintf('COM_TICKETSTATION_BOXOFFICE_SUMMARY', (int) $this->summary->orders, (int) $this->summary->tickets, (int) $this->summary->scanned); ?>
-                        <?php if ($this->filters['event']) { ?>
-                            &middot; <?= Text::sprintf('COM_TICKETSTATION_BOXOFFICE_SUMMARY_EVENT', (int) $this->summary->event_tickets); ?>
+                        <?php if ($this->filters['event'] || $this->filters['ticket']) { ?>
+                            &middot; <?= Text::sprintf($this->filters['ticket'] ? 'COM_TICKETSTATION_BOXOFFICE_SUMMARY_TICKET' : 'COM_TICKETSTATION_BOXOFFICE_SUMMARY_EVENT', (int) $this->summary->matching_tickets); ?>
                         <?php } ?>
                     </p>
                 <?php } ?>
@@ -169,7 +169,7 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                             </td>
                             <td>
                                 <?php foreach ($row->events as $event) {
-                                    $other = $this->filters['event'] && (int) $event->eventid !== $this->filters['event'];
+                                    $other = $this->focusEvent && (int) $event->eventid !== $this->focusEvent;
                                     ?>
                                     <div class="<?= $other ? 'text-muted' : ''; ?>">
                                         <strong><?= $this->escape($event->eventname); ?></strong>
@@ -190,8 +190,8 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                                 <?php } ?>
                             </td>
                             <td class="d-none d-md-table-cell text-center">
-                                <?php if ($this->filters['event'] && (int) $row->event_tickets !== $tickets) { ?>
-                                    <span title="<?= Text::sprintf('COM_TICKETSTATION_BOXOFFICE_EVENT_TICKETS_OF', (int) $row->event_tickets, $tickets); ?>"><?= (int) $row->event_tickets; ?> / <?= $tickets; ?></span>
+                                <?php if (($this->filters['event'] || $this->filters['ticket']) && (int) $row->matching_tickets !== $tickets) { ?>
+                                    <span title="<?= Text::sprintf($this->filters['ticket'] ? 'COM_TICKETSTATION_BOXOFFICE_TICKET_TICKETS_OF' : 'COM_TICKETSTATION_BOXOFFICE_EVENT_TICKETS_OF', (int) $row->matching_tickets, $tickets); ?>"><?= (int) $row->matching_tickets; ?> / <?= $tickets; ?></span>
                                 <?php } else { ?>
                                     <?= $tickets; ?>
                                 <?php } ?>

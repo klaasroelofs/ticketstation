@@ -69,6 +69,7 @@ class HtmlView extends BaseHtmlView
             'search'    => (string) $model->getState('filter.search'),
             'paid'      => (int) $model->getState('filter.paid'),
             'event'     => (int) $model->getState('filter.event'),
+            'ticket'    => (int) $model->getState('filter.ticket'),
             'sent'      => (int) $model->getState('filter.sent'),
             'scanned'   => (int) $model->getState('filter.scanned'),
             'method'    => (string) $model->getState('filter.method'),
@@ -106,6 +107,19 @@ class HtmlView extends BaseHtmlView
         }
 
         $lists['events'] = $select('event', 'COM_TICKETSTATION_SELECTLIST_EVENT', $events, $filters['event']);
+
+        // The tickets, a child ticket with the name of its parent. Without an event filter the
+        // event comes first, as ticket names repeat from event to event.
+        $tickets = [];
+
+        foreach ($model->getTicketOptions() as $ticket)
+        {
+            $name = $ticket->parentname !== null ? $ticket->parentname . ' – ' . $ticket->ticketname : $ticket->ticketname;
+
+            $tickets[$ticket->ticketid] = $filters['event'] ? $name : ($events[$ticket->eventid] ?? '') . ': ' . $name;
+        }
+
+        $lists['tickets'] = $select('ticket', 'COM_TICKETSTATION_SELECTLIST_TICKET', $tickets, $filters['ticket']);
 
         $lists['paid'] = $select('paid', 'COM_TICKETSTATION_SELECTLIST_PAYMENT_STATUS', [
             1 => Text::_('COM_TICKETSTATION_PAID'),
@@ -184,6 +198,7 @@ class HtmlView extends BaseHtmlView
         $this->config     = $config;
         $this->filters    = $filters;
         $this->lists      = $lists;
+        $this->focusEvent = $model->getFilteredEventId();
 
         parent::display($tpl);
 

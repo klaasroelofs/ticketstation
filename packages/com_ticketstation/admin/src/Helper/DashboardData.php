@@ -638,7 +638,7 @@ class DashboardData
     private static function boxofficeLink(int $paid, int $sent = 0)
     {
         return 'index.php?option=com_ticketstation&view=boxoffice&searchbox=&filter_ordering_event=0'
-            . '&filter_ordering_paid=' . $paid . '&filter_ordering_sent=' . $sent;
+            . '&filter_ordering_ticket=0&filter_ordering_paid=' . $paid . '&filter_ordering_sent=' . $sent;
     }
 
     /**

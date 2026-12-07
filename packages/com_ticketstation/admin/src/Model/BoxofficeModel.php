@@ -105,6 +105,21 @@ class BoxofficeModel extends ListModel
     private $ghostSnapshot;
 
     /**
+     * The ticket ids the ticket filter selects: the chosen ticket and, for a parent ticket, its
+     * child tickets. Empty without a ticket filter.
+     *
+     * @var int[]
+     */
+    private $ticketIds = [];
+
+    /**
+     * The event of the ticket the ticket filter is on, 0 without a ticket filter.
+     *
+     * @var int
+     */
+    private $ticketEvent = 0;
+
+    /**
      * Ordercodes paymentResender() sent no payment link for, because they are paid or refunded.
      *
      * @var string[]
@@ -130,7 +145,8 @@ class BoxofficeModel extends ListModel
             'search' => ['searchbox', '', 'string'],
             'paid'   => ['filter_ordering_paid', 0, 'int'],
             'event'  => ['filter_ordering_event', 0, 'int'],
-            'sent'   => ['filter_ordering_sent', 0, 'int'],
+            'ticket' => ['filter_ordering_ticket', 0, 'int'],
+            'sent'=> ['filter_ordering_sent', 0, 'int'],
             'scanned'   => ['filter_ordering_scanned', 0, 'int'],
             'method'    => ['filter_ordering_method', '', 'string'],
             'discount'  => ['filter_ordering_discount', 0, 'int'],
@@ -142,6 +158,83 @@ class BoxofficeModel extends ListModel
 
         $array    = $app->getInput()->get('cid', [0], 'array');
         $this->id = (int) $array[0];
+
+        $this->resolveTicketFilter();
+    }
+
+    /**
+     * Looks up what the ticket filter selects. The filter is switched off when its ticket no
+     * longer exists, or belongs to another event than the one the event filter is on.
+     *
+     * @return  void
+     */
+    private function resolveTicketFilter()
+    {
+        $ticket = (int) $this->getState('filter.ticket');
+
+        if (!$ticket)
+        {
+            return;
+        }
+
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select([$db->quoteName('ticketid'), $db->quoteName('eventid')])
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where('(' . $db->quoteName('ticketid') . ' = ' . $ticket . ' OR ' . $db->quoteName('parent') . ' = ' . $ticket . ')');
+
+        $db->setQuery($query);
+        $rows = $db->loadObjectList('ticketid');
+
+        $chosen = $rows[$ticket] ?? null;
+        $event  = (int) $this->getState('filter.event');
+
+        if (!$chosen || ($event && (int) $chosen->eventid !== $event))
+        {
+            $this->setState('filter.ticket', 0);
+            Factory::getApplication()->setUserState(self::CONTEXT . 'ticket', 0);
+
+            return;
+        }
+
+        $this->ticketIds   = array_map('intval', array_keys($rows));
+        $this->ticketEvent = (int) $chosen->eventid;
+    }
+
+    /**
+     * The event the list is narrowed to: that of the event filter, or else that of the ticket
+     * filter. 0 when neither is on.
+     *
+     * @return  int
+     */
+    public function getFilteredEventId(): int
+    {
+        return (int) $this->getState('filter.event') ?: $this->ticketEvent;
+    }
+
+    /**
+     * The condition an order row meets when it is a ticket the event and ticket filter ask for,
+     * on the order row "a". Empty when neither filter is on.
+     *
+     * @return  string
+     */
+    private function getLineCondition(): string
+    {
+        $db         = Factory::getContainer()->get('DatabaseDriver');
+        $event      = (int) $this->getState('filter.event');
+        $conditions = [];
+
+        if ($event)
+        {
+            $conditions[] = $db->quoteName('a.eventid') . ' = ' . $event;
+        }
+
+        if ($this->ticketIds)
+        {
+            $conditions[] = $db->quoteName('a.ticketid') . ' IN (' . implode(',', $this->ticketIds) . ')';
+        }
+
+        return implode(' AND ', $conditions);
     }
 
     function getPagination()
@@ -243,10 +336,10 @@ class BoxofficeModel extends ListModel
 
     /**
      * Totals of the live orders matching the filters and search: orders, tickets, scanned
-     * tickets and, with the event filter on, the tickets for that event. Orders removed by
-     * the ticketcleaner don't count: their tickets were released.
+     * tickets and, with the event or ticket filter on, the tickets that filter asks for.
+     * Orders removed by the ticketcleaner don't count: their tickets were released.
      *
-     * @return  object  orders, tickets, scanned, event_tickets
+     * @return  object  orders, tickets, scanned, matching_tickets
      */
     public function getSummary()
     {
@@ -256,7 +349,7 @@ class BoxofficeModel extends ListModel
                 'COUNT(*) AS ' . $db->quoteName('orders'),
                 'COALESCE(SUM(' . $db->quoteName('k.tickets') . '), 0) AS ' . $db->quoteName('tickets'),
                 'COALESCE(SUM(' . $db->quoteName('k.scanned') . '), 0) AS ' . $db->quoteName('scanned'),
-                'COALESCE(SUM(' . $db->quoteName('k.event_tickets') . '), 0) AS ' . $db->quoteName('event_tickets'),
+                'COALESCE(SUM(' . $db->quoteName('k.matching_tickets') . '), 0) AS ' . $db->quoteName('matching_tickets'),
             ])
             ->from($this->getKeyQuery(true)->alias('k'));
 
@@ -278,6 +371,45 @@ class BoxofficeModel extends ListModel
             ->from($db->quoteName('#__ticketstation_events'))
             ->order($db->quoteName('eventdate') . ' DESC')
             ->order($db->quoteName('eventname') . ' ASC');
+
+        $db->setQuery($query);
+
+        return $db->loadObjectList();
+    }
+
+    /**
+     * The tickets for the ticket filter: those of the filtered event, or of all events. In the
+     * order of getEventOptions(), each parent ticket followed by its child tickets.
+     *
+     * @return  array  ticketid, eventid, ticketname, parentname (null for a parent ticket)
+     */
+    public function getTicketOptions()
+    {
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $event = (int) $this->getState('filter.event');
+
+        $query = $db->getQuery(true)
+            ->select([
+                $db->quoteName('t.ticketid'), $db->quoteName('t.eventid'), $db->quoteName('t.ticketname'),
+                $db->quoteName('p.ticketname', 'parentname'),
+            ])
+            ->from($db->quoteName('#__ticketstation_tickets', 't'))
+            ->join('INNER', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('e.eventid') . ' = ' . $db->quoteName('t.eventid'))
+            ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 'p') . ' ON ' . $db->quoteName('p.ticketid') . ' = ' . $db->quoteName('t.parent'))
+            ->order([
+                $db->quoteName('e.eventdate') . ' DESC',
+                $db->quoteName('e.eventname'),
+                $db->quoteName('e.eventid'),
+                'COALESCE(' . $db->quoteName('p.ticketname') . ', ' . $db->quoteName('t.ticketname') . ')',
+                'COALESCE(' . $db->quoteName('p.ticketid') . ', ' . $db->quoteName('t.ticketid') . ')',
+                $db->quoteName('t.parent') . ' <> 0',
+                $db->quoteName('t.ticketname'),
+            ]);
+
+        if ($event)
+        {
+            $query->where($db->quoteName('t.eventid') . ' = ' . $event);
+        }
 
         $db->setQuery($query);
 
@@ -393,14 +525,14 @@ class BoxofficeModel extends ListModel
 
     /**
      * The tickets of the live orders matching the filters and search, one row per ticket,
-     * for the CSV export. With the event filter on, only the tickets for that event.
+     * for the CSV export. With the event or ticket filter on, only the tickets it asks for.
      *
      * @return  array
      */
     public function getExportRows()
     {
-        $db    = Factory::getContainer()->get('DatabaseDriver');
-        $event = (int) $this->getState('filter.event');
+        $db   = Factory::getContainer()->get('DatabaseDriver');
+        $line = $this->getLineCondition();
 
         $query = $db->getQuery(true)
             ->select([
@@ -422,9 +554,9 @@ class BoxofficeModel extends ListModel
                 $db->quoteName('a.ordercode'), $db->quoteName('co.row_name'), 'CAST(' . $db->quoteName('co.seatid') . ' AS UNSIGNED)', $db->quoteName('co.seatid'), $db->quoteName('a.orderid'),
             ]);
 
-        if ($event)
+        if ($line !== '')
         {
-            $query->where($db->quoteName('a.eventid') . ' = ' . $event);
+            $query->where($line);
         }
 
         $db->setQuery($query);
@@ -457,7 +589,8 @@ class BoxofficeModel extends ListModel
 
     /**
      * One row per live order matching the filters and search: its ordercode and date, and
-     * with $counts its number of tickets, scanned tickets and tickets for the filtered event.
+     * with $counts its number of tickets, scanned tickets and tickets the event and ticket
+     * filter ask for.
      *
      * Filters and search select whole orders (HAVING and EXISTS), never single order rows, so
      * the counts always cover the entire order.
@@ -471,7 +604,7 @@ class BoxofficeModel extends ListModel
         $db = Factory::getContainer()->get('DatabaseDriver');
 
         $paid   = (int) $this->getState('filter.paid');
-        $event  = (int) $this->getState('filter.event');
+        $line   = $this->getLineCondition();
         $sent   = (int) $this->getState('filter.sent');
         $search = (string) $this->getState('filter.search');
 
@@ -490,7 +623,7 @@ class BoxofficeModel extends ListModel
             $query->select([
                 'COUNT(*) AS ' . $db->quoteName('tickets'),
                 'SUM(' . $db->quoteName('a.scanned') . ') AS ' . $db->quoteName('scanned'),
-                ($event ? 'SUM(' . $db->quoteName('a.eventid') . ' = ' . $event . ')' : '0') . ' AS ' . $db->quoteName('event_tickets'),
+                ($line !== '' ? 'SUM(' . $line . ')' : '0') . ' AS ' . $db->quoteName('matching_tickets'),
             ]);
         }
 
@@ -509,10 +642,11 @@ class BoxofficeModel extends ListModel
                 . ' WHERE ' . $db->quoteName('rf.ordercode') . ' = ' . $db->quoteName('a.ordercode') . ' AND ' . $db->quoteName('rf.attention') . ' > 0)');
         }
 
-        // An order that holds tickets for several events is shown for each of them.
-        if ($event)
+        // An order that holds tickets for several events (or several tickets) is shown for each
+        // of them.
+        if ($line !== '')
         {
-            $query->having('SUM(' . $db->quoteName('a.eventid') . ' = ' . $event . ') > 0');
+            $query->having('SUM(' . $line . ') > 0');
         }
 
         // Tickets sent: every ticket of the order was mailed. Not sent: at least one wasn't.
@@ -662,7 +796,8 @@ class BoxofficeModel extends ListModel
      * emailaddress, o_tickets, scanned_tickets, blocked_tickets, created_tickets,
      * sent_tickets, downloaded, published, coupon, orderprice (what was paid, or else what the
      * customer pays), transaction_pid, order_reference, customer_note, events (per event: eventid,
-     * eventname, tickets, ticketnames) and, with the event filter on, event_tickets.
+     * eventname, tickets, ticketnames) and, with the event or ticket filter on,
+     * matching_tickets.
      *
      * The order rows are summed up on their own, and everything that has one row per order
      * (customer, order reference, note, the latest transaction, the service fee terms and coupon) is looked up
@@ -679,9 +814,9 @@ class BoxofficeModel extends ListModel
             return [];
         }
 
-        $db    = Factory::getContainer()->get('DatabaseDriver');
-        $in    = implode(',', array_map([$db, 'quote'], $codes));
-        $event = (int) $this->getState('filter.event');
+        $db   = Factory::getContainer()->get('DatabaseDriver');
+        $in   = implode(',', array_map([$db, 'quote'], $codes));
+        $line = $this->getLineCondition();
 
         $query = $db->getQuery(true)
             ->select([
@@ -698,7 +833,7 @@ class BoxofficeModel extends ListModel
                 'MAX(COALESCE(a.downloaded, 0)) AS downloaded',
                 'MAX(a.published) AS published',
                 'SUM(a.price) AS tickets_amount',
-                ($event ? 'SUM(a.eventid = ' . $event . ')' : 'NULL') . ' AS event_tickets',
+                ($line !== '' ? 'SUM(' . $line . ')' : 'NULL') . ' AS matching_tickets',
             ])
             ->from($db->quoteName('#__ticketstation_orders', 'a'))
             ->where($db->quoteName('a.ordercode') . ' IN (' . $in . ')')
@@ -832,11 +967,14 @@ class BoxofficeModel extends ListModel
                 continue;
             }
 
-            $eventIds = array_map(static function ($line) {
-                return (int) $line->eventid;
-            }, $lines);
+            // The same condition as getLineCondition(), in PHP.
+            $ticketIds = $this->ticketIds;
+            $matching  = count(array_filter($lines, static function ($line) use ($event, $ticketIds) {
+                return (!$event || (int) $line->eventid === $event)
+                    && (!$ticketIds || in_array((int) $line->ticketid, $ticketIds, true));
+            }));
 
-            if ($event && !in_array($event, $eventIds, true))
+            if (($event || $ticketIds) && !$matching)
             {
                 continue;
             }
@@ -878,10 +1016,11 @@ class BoxofficeModel extends ListModel
             }
 
             $candidates[(string) $ordercode] = (object) [
-                'ghost'   => $ghost,
-                'lines'   => $lines,
-                'first'   => $first,
-                'paid'    => $maxPaid,
+                'ghost'    => $ghost,
+                'lines'    => $lines,
+                'first'    => $first,
+                'paid'     => $maxPaid,
+                'matching' => $matching,
             ];
         }
 
@@ -984,9 +1123,7 @@ class BoxofficeModel extends ListModel
                 'order_reference' => $references[$ordercode] ?? '',
                 'customer_note'   => $notes[$ordercode] ?? '',
                 'events'          => $events,
-                'event_tickets'   => $event ? count(array_filter($lines, static function ($line) use ($event) {
-                    return (int) $line->eventid === $event;
-                })) : null,
+                'matching_tickets' => $event || $this->ticketIds ? $candidate->matching : null,
                 'removed_auto'    => true,
                 'removed_reason'  => $candidate->ghost['reason'],
                 'removed_at'      => $candidate->ghost['created'],
