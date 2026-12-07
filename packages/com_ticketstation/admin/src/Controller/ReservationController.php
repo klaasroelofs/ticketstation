@@ -25,6 +25,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Ordercode;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\PaymentAPI;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanSettings;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket;
 
 /**
@@ -592,7 +593,8 @@ class ReservationController extends BaseController
      * Step 4: finalizes the ordercode via the same Order::update() the frontend checkout uses,
      * and - when "already paid" was chosen - marks it paid and immediately creates + sends the
      * tickets via the same PaymentAPI methods the Boxoffice screen already uses. When "not yet
-     * paid" is chosen, the order is simply left unpaid for later processing via Boxoffice.
+     * paid" is chosen, the order is left unpaid for later processing via Boxoffice, or - with
+     * "Send payment link" - the customer is mailed a payment link right away.
      */
     public function complete()
     {
@@ -604,6 +606,8 @@ class ReservationController extends BaseController
         $state     = $this->getState();
         $clientid  = (int) ($state['clientid'] ?? 0);
         $paid      = $jinput->getInt('paid', 1);
+        // Only for an order that isn't paid; off unless asked for.
+        $sendLink  = $paid != 1 && $jinput->getBool('send_link', false);
         $startNew  = $jinput->getBool('start_new', true);
         // "For the same event" and "For the same ticket" only count when the switch above them is on.
         $sameEvent  = $startNew && $jinput->getBool('same_event', true);
@@ -658,12 +662,21 @@ class ReservationController extends BaseController
             $this->getModel('Boxoffice')->saveOrderReference((int) $finalOrdercode, $reference);
         }
 
+        $linkSent = false;
+
         if ($paid == 1)
         {
             $payment = new PaymentAPI((int) $finalOrdercode);
             $payment->updateOrder();
             $payment->createTickets();
             $payment->sendTickets();
+        }
+        // Not paid: on request the customer gets a payment link straight away, exactly as
+        // "Resend Payment" in the Box Office sends it (order becomes Pending, cleanup period
+        // starts now). A payment link can't be paid while online payments are off.
+        elseif ($sendLink && Shop::paymentsOn())
+        {
+            $linkSent = $this->getModel('Boxoffice')->paymentResender([(int) $finalOrdercode]);
         }
 
         $lastEventId  = (int) ($state['eventid'] ?? 0);
@@ -673,6 +686,11 @@ class ReservationController extends BaseController
         Factory::getApplication()->getSession()->clear('ordercode');
 
         $app->enqueueMessage(Text::_('COM_TICKETSTATION_RESERVATION_COMPLETED'));
+
+        if ($linkSent)
+        {
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_RESERVATION_LINK_SENT'));
+        }
 
         if ($startNew)
         {

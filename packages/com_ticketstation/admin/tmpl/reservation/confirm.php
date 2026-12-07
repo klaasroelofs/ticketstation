@@ -13,6 +13,7 @@ use Joomla\CMS\Layout\LayoutHelper;
 use \Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 // No direct access to this file
@@ -20,12 +21,12 @@ defined('_JEXEC') or die('Restricted Access');
 
 $csrfTokenParam = \Joomla\CMS\Session\Session::getFormToken() . '=1';
 
-// A No/Yes switch set to Yes, with the markup of Joomla's own joomla.form.field.radio.switcher
+// A No/Yes switch, set to Yes unless $on is false, with the markup of Joomla's own joomla.form.field.radio.switcher
 // layout so it looks like the switches in Joomla's forms. A switch that depends on the one above
 // it is indented one step per level: label, switch and description.
 Factory::getApplication()->getDocument()->getWebAssetManager()->useStyle('switcher');
 
-$switcher = function (string $name, string $label, string $description, int $level = 0): void
+$switcher = function (string $name, string $label, string $description, int $level = 0, bool $on = true): void
 {
     $indent = $level ? ' style="margin-inline-start: ' . (1.5 * $level) . 'rem"' : '';
     ?>
@@ -35,9 +36,9 @@ $switcher = function (string $name, string $label, string $description, int $lev
             <div<?= $indent ?>>
                 <fieldset id="<?= $name ?>" aria-labelledby="<?= $name ?>-lbl">
                     <div class="switcher">
-                        <input type="radio" id="<?= $name ?>0" name="<?= $name ?>" value="0">
+                        <input type="radio" id="<?= $name ?>0" name="<?= $name ?>" value="0"<?= $on ? '' : ' checked class="active"' ?>>
                         <label for="<?= $name ?>0"><?= Text::_('JNO') ?></label>
-                        <input type="radio" id="<?= $name ?>1" name="<?= $name ?>" value="1" checked class="active">
+                        <input type="radio" id="<?= $name ?>1" name="<?= $name ?>" value="1"<?= $on ? ' checked class="active"' : '' ?>>
                         <label for="<?= $name ?>1"><?= Text::_('JYES') ?></label>
                         <span class="toggle-outside"><span class="toggle-inside"></span></span>
                     </div>
@@ -104,6 +105,11 @@ $switcher = function (string $name, string $label, string $description, int $lev
                 <?php $switcher('paid', 'COM_TICKETSTATION_RESERVATION_ALREADY_PAID', 'COM_TICKETSTATION_RESERVATION_ALREADY_PAID_DESC'); ?>
             <?php endif; ?>
 
+            <?php // A payment link can't be paid while online payments are off. ?>
+            <?php if (Shop::paymentsOn()) : ?>
+                <?php $switcher('send_link', 'COM_TICKETSTATION_RESERVATION_SEND_LINK', 'COM_TICKETSTATION_RESERVATION_SEND_LINK_DESC', AclGate::can('ticketstation.payment') ? 1 : 0, false); ?>
+            <?php endif; ?>
+
             <?php $switcher('start_new', 'COM_TICKETSTATION_RESERVATION_START_NEW', 'COM_TICKETSTATION_RESERVATION_START_NEW_DESC'); ?>
             <?php $switcher('same_event', 'COM_TICKETSTATION_RESERVATION_SAME_EVENT', 'COM_TICKETSTATION_RESERVATION_SAME_EVENT_DESC', 1); ?>
             <?php $switcher('same_ticket', 'COM_TICKETSTATION_RESERVATION_SAME_TICKET', 'COM_TICKETSTATION_RESERVATION_SAME_TICKET_DESC', 2); ?>
@@ -116,8 +122,9 @@ $switcher = function (string $name, string $label, string $description, int $lev
 </div>
 
 <script>
-    // "For the same event" only applies to a new reservation, "For the same ticket" only to one
-    // for the same event: hide each while the switch above it is off.
+    // "Send payment link" only applies to an order that isn't paid yet, "For the same event" only
+    // to a new reservation, "For the same ticket" only to one for the same event: hide each while
+    // the switch above it says otherwise.
     (function () {
         var value = function (name) {
             var checked = document.querySelector('input[name="' + name + '"]:checked');
@@ -125,11 +132,16 @@ $switcher = function (string $name, string $label, string $description, int $lev
         };
         var toggle = function () {
             var startNew = value('start_new') === '1';
+            var sendLink = document.getElementById('send_link-row');
+            // Without the payment right "paid" is a hidden 0 and the switch always applies.
+            if (sendLink && document.querySelector('input[name="paid"][type="radio"]')) {
+                sendLink.hidden = value('paid') === '1';
+            }
             document.getElementById('same_event-row').hidden = !startNew;
             document.getElementById('same_ticket-row').hidden = !startNew || value('same_event') !== '1';
         };
 
-        ['start_new', 'same_event'].forEach(function (name) {
+        ['paid', 'start_new', 'same_event'].forEach(function (name) {
             document.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
                 input.addEventListener('change', toggle);
             });
