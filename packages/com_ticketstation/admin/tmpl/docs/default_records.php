@@ -26,7 +26,7 @@ $bullets = function (string $prefix, int $count) {
 };
 
 $sections = [
-    'VENUES'       => ['icon' => 'fa-map-marker-alt', 'count' => 4],
+    'VENUES'       => ['icon' => 'fa-map-marker-alt', 'count' => 5],
     'CUSTOMERS'    => ['icon' => 'fa-users',          'count' => 3],
     'TRANSACTIONS' => ['icon' => 'fa-credit-card',    'count' => 3],
 ];

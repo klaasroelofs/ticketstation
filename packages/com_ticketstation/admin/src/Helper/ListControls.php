@@ -11,6 +11,7 @@ namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
@@ -107,6 +108,51 @@ final class ListControls
     public static function anyOn(array $values): bool
     {
         return (bool) array_filter($values, [self::class, 'isOn']);
+    }
+
+    /**
+     * The choices of an event filter: every event, the most recent first, with its date so
+     * events with the same name (a series) can be told apart. Event dates are stored in site
+     * time, as entered.
+     *
+     * @return  array  eventid => "name (date)"
+     */
+    public static function eventChoices(): array
+    {
+        // Read the date format first: the configuration may need a query of its own.
+        $format = (string) (new Config())->get()->dateformat;
+        $db     = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName(['eventid', 'eventname', 'eventdate']))
+            ->from($db->quoteName('#__ticketstation_events'))
+            ->order($db->quoteName('eventdate') . ' DESC'));
+
+        $choices = [];
+
+        foreach ($db->loadObjectList() as $event)
+        {
+            $choices[$event->eventid] = $event->eventname . ($event->eventdate ? ' (' . Date::display($event->eventdate, $format) . ')' : '');
+        }
+
+        return $choices;
+    }
+
+    /**
+     * The choices of a venue filter: every venue by name.
+     *
+     * @return  array  id => name
+     */
+    public static function venueChoices(): array
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName(['id', 'venue']))
+            ->from($db->quoteName('#__ticketstation_venues'))
+            ->order($db->quoteName('venue') . ' ASC'));
+
+        return array_column($db->loadObjectList(), 'venue', 'id');
     }
 
     /**

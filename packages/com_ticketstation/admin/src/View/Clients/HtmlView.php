@@ -19,6 +19,7 @@ use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 /**
  * Ticketstation Clients Admin View
@@ -79,11 +80,31 @@ class HtmlView extends BaseHtmlView
         $items	= $this->get('list');
         $pagination = $this->get( 'Pagination' );
 
-        $lists['search'] = $this->escape($this->getModel()->getState('filter.search'));
+        $model = $this->getModel();
+
+        $this->filters = [
+            'search' => (string) $model->getState('filter.search'),
+            'state'  => (string) $model->getState('filter.state'),
+        ];
+
+        $this->ordering  = (string) $model->getState('list.ordering');
+        $this->direction = (string) $model->getState('list.direction');
+
+        $this->lists = [
+            'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
+                1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
+                0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
+            ], $this->filters['state']),
+            'ordering' => ListControls::ordering([
+                'clientid'     => 'COM_TICKETSTATION_CLIENTID',
+                'name'         => 'COM_TICKETSTATION_CUSTOMER_NAME',
+                'emailaddress' => 'COM_TICKETSTATION_EMAILADDRESS',
+            ], $this->ordering, $this->direction),
+            'limit'    => ListControls::limit((int) $model->getState('limit')),
+        ];
 
         $this->pagination = $pagination;
         $this->items = $items;
-        $this->lists = $lists;
 
         parent::display($tpl);
     }

@@ -18,7 +18,6 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
@@ -94,7 +93,6 @@ class HtmlView extends BaseHtmlView
         ToolbarHelper::custom('controlpanel', 'icon-home', '', 'COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT', false);
         Docs::toolbarButton('events');
 
-        $db    = Factory::getContainer()->get('DatabaseDriver');
         $model = $this->getModel();
 
         $this->filters = [
@@ -107,36 +105,13 @@ class HtmlView extends BaseHtmlView
         $this->ordering  = (string) $model->getState('list.ordering');
         $this->direction = (string) $model->getState('list.direction');
 
-        // The events, the most recent first, with their date so events with the same name (a
-        // series) can be told apart.
-        $config = $model->getConfig();
-
-        $db->setQuery($db->getQuery(true)
-            ->select($db->quoteName(['eventid', 'eventname', 'eventdate']))
-            ->from($db->quoteName('#__ticketstation_events'))
-            ->order($db->quoteName('eventdate') . ' DESC'));
-
-        $events = [];
-
-        foreach ($db->loadObjectList() as $event)
-        {
-            $events[$event->eventid] = $event->eventname . ' (' . Date::display($event->eventdate, $config->dateformat) . ')';
-        }
-
-        $db->setQuery($db->getQuery(true)
-            ->select($db->quoteName(['id', 'venue']))
-            ->from($db->quoteName('#__ticketstation_venues'))
-            ->order($db->quoteName('venue') . ' ASC'));
-
-        $venues = array_column($db->loadObjectList(), 'venue', 'id');
-
         $lists = [
             'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
                 1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
                 0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
             ], $this->filters['state']),
-            'event'    => ListControls::filter('filter_event', 'COM_TICKETSTATION_SELECTLIST_EVENT', $events, $this->filters['event']),
-            'venue'    => ListControls::filter('filter_venue', 'COM_TICKETSTATION_SELECTLIST_VENUE', $venues, $this->filters['venue']),
+            'event'    => ListControls::filter('filter_event', 'COM_TICKETSTATION_SELECTLIST_EVENT', ListControls::eventChoices(), $this->filters['event']),
+            'venue'    => ListControls::filter('filter_venue', 'COM_TICKETSTATION_SELECTLIST_VENUE', ListControls::venueChoices(), $this->filters['venue']),
             'ordering' => ListControls::ordering([
                 'startdate'   => 'COM_TICKETSTATION_DATE',
                 'ticketname'  => 'COM_TICKETSTATION_TICKETNAME',

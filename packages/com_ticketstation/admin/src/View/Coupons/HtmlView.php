@@ -17,6 +17,7 @@ use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 /**
  * Ticketstation Coupons Admin View
@@ -77,6 +78,36 @@ class HtmlView extends BaseHtmlView
         $items = $this->get('list');
         $config = $this->get('config');
         $pagination = $this->get('Pagination');
+
+        $model = $this->getModel();
+
+        $this->filters = [
+            'search'   => (string) $model->getState('filter.search'),
+            'state'    => (string) $model->getState('filter.state'),
+            'validity' => (string) $model->getState('filter.validity'),
+        ];
+
+        $this->ordering  = (string) $model->getState('list.ordering');
+        $this->direction = (string) $model->getState('list.direction');
+
+        $this->lists = [
+            'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
+                1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
+                0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
+            ], $this->filters['state']),
+            'validity' => ListControls::filter('filter_validity', 'COM_TICKETSTATION_COUPONS_FILTER_VALIDITY', [
+                'valid'   => Text::_('COM_TICKETSTATION_COUPONS_FILTER_VALID'),
+                'expired' => Text::_('COM_TICKETSTATION_COUPONS_FILTER_EXPIRED'),
+            ], $this->filters['validity']),
+            'ordering' => ListControls::ordering([
+                'coupon_name'     => 'COM_TICKETSTATION_COUPON_NAME',
+                'coupon_code'     => 'COM_TICKETSTATION_COUPON_CODE',
+                'coupon_added'    => 'COM_TICKETSTATION_COUPON_ADDED',
+                'coupon_valid_to' => 'COM_TICKETSTATION_COUPON_EXPIRATION',
+                'coupon_id'       => 'JGRID_HEADING_ID',
+            ], $this->ordering, $this->direction),
+            'limit'    => ListControls::limit((int) $model->getState('limit')),
+        ];
 
         $this->items = $items;
         $this->config = $config;

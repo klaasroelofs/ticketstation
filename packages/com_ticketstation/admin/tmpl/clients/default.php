@@ -13,6 +13,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -21,7 +22,6 @@ $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_CUSTOMER_TITLE') . ' - ' . $app->get('sitename'));
 $wa = $document->getWebAssetManager();
 $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketstation\assets\css\ticketstation.css');
-$wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administrator/atum/css/system/searchtools/searchtools.css');
 
 ?>
 
@@ -32,31 +32,19 @@ $wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administr
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
 
-                <div class="js-stools" role="search">
-                    <div class="js-stools-container-bar">
-                        <div class="btn-toolbar">
-                            <div class="filter-search-bar btn-group">
-                                <div class="input-group">
-                                    <input type="text" name="searchbox" id="searchbox" value="<?= $this->lists['search'];?>" class="form-control" aria-describedby="filter_search-desc" placeholder="<?= Text::_('JSEARCH_FILTER'); ?>" inputmode="search">
-                                    <div role="tooltip" id="filter_search-desc" class="filter-search-bar__description">
-                                        <?= Text::_('COM_TICKETSTATION_CLIENTS_SEARCH_DESC'); ?>
-                                    </div>
-                                    <span class="filter-search-bar__label visually-hidden">
-                                        <label id="filter_search-lbl" for="searchbox"><?= Text::_('JSEARCH_FILTER'); ?></label>
-                                    </span>
-                                    <button type="submit" class="filter-search-bar__button btn btn-primary" aria-label="<?= Text::_('JSEARCH_FILTER_SUBMIT'); ?>">
-                                        <span class="filter-search-bar__button-icon icon-search" aria-hidden="true"></span>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="filter-search-actions btn-group">
-                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-clear" onclick="document.getElementById('searchbox').value='';this.form.submit();">
-                                    <?= Text::_('JSEARCH_FILTER_CLEAR'); ?>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <?php $filtersOn = ListControls::anyOn([$this->filters['state']]); ?>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_CLIENTS_SEARCH_DESC',
+                    'filters'           => [$this->lists['state']],
+                    'active'            => $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
+
+                <?php if (!$this->items && ($this->filters['search'] !== '' || $filtersOn)) { ?>
+                    <div class="alert alert-info"><?= Text::_('JGLOBAL_NO_MATCHING_RESULTS'); ?></div>
+                <?php } ?>
 
                 <table class="table itemList">
                     <thead>
@@ -65,10 +53,10 @@ $wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administr
                                 <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
                             </td>
                             <th scope="col" class="w-1 text-center"><?php echo Text::_( 'COM_TICKETSTATION_PUBLISHING_STATE' ); ?></th>
-                            <th scope="col" class="w-3 d-none d-lg-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_CLIENTID' ); ?></th>
-                            <th scope="col"><?php echo Text::_( 'COM_TICKETSTATION_CUSTOMER_NAME' ); ?></th>
+                            <th scope="col" class="w-3 d-none d-lg-table-cell text-center"><?= ListControls::sort('COM_TICKETSTATION_CLIENTID', 'clientid', $this->ordering, $this->direction); ?></th>
+                            <th scope="col"><?= ListControls::sort('COM_TICKETSTATION_CUSTOMER_NAME', 'name', $this->ordering, $this->direction); ?></th>
                             <th scope="col" class="d-none d-lg-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_PHONENUMBER' ); ?></th>
-                            <th scope="col" class="d-none d-md-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_EMAILADDRESS' ); ?></th>
+                            <th scope="col" class="d-none d-md-table-cell"><?= ListControls::sort('COM_TICKETSTATION_EMAILADDRESS', 'emailaddress', $this->ordering, $this->direction); ?></th>
                         </tr>
                     </thead>
                     <?php
@@ -114,8 +102,6 @@ $wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administr
     <input name = "controller" type="hidden" value="clients"/>
     <input name = "task" type="hidden" value="" />
     <input name = "boxchecked" type="hidden" value="0"/>
-    <input name = "filter_order" type="hidden" value="clientid"/>
-    <input name = "filter_order_Dir" type="hidden" value="ASC"/>
     <?= HTMLHelper::_( 'form.token' ); ?>
 
 </form>

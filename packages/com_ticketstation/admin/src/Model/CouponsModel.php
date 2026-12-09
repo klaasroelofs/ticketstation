@@ -17,6 +17,7 @@ use Joomla\CMS\Pagination\Pagination;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
 use Joomla\Utilities\ArrayHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Coupon;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 
 /**
  * Ticketstation Coupons Model
@@ -32,10 +33,63 @@ class CouponsModel extends BaseDatabaseModel
 
         $app    	= Factory::getApplication();
 
-        $this->populateListState('coupons');
+        $this->populateListState('coupons', [
+            'search'   => ['searchbox', '', 'string'],
+            'state'    => ['filter_state', '', 'string'],
+            'validity' => ['filter_validity', '', 'cmd'],
+        ], [
+            'coupon_id'       => 'c.coupon_id',
+            'coupon_name'     => 'c.coupon_name',
+            'coupon_code'     => 'c.coupon_code',
+            'coupon_added'    => 'c.coupon_added',
+            'coupon_valid_to' => 'c.coupon_valid_to',
+            'default'         => 'coupon_id ASC',
+        ]);
 
         $array = $app->getInput()->get('cid', array(0), 'array');
         $this->id = (int)$array[0];
+    }
+
+    /**
+     * The coupons matching the search and filters, without columns or order.
+     *
+     * A coupon is usable while it has not expired (the end date is the last valid day, in site
+     * time) and has not reached its maximum number of uses (see Coupon).
+     *
+     * @return  \Joomla\Database\DatabaseQuery
+     */
+    private function getFilteredQuery()
+    {
+        $db       = Factory::getContainer()->get('DatabaseDriver');
+        $query    = $db->getQuery(true)->from($db->quoteName('#__ticketstation_coupons', 'c'));
+        $search   = (string) $this->getState('filter.search');
+        $state    = (string) $this->getState('filter.state');
+        $validity = (string) $this->getState('filter.validity');
+
+        if ($search !== '')
+        {
+            $like = '%' . $search . '%';
+            $query->where('(' . $db->quoteName('c.coupon_name') . ' LIKE :name OR ' . $db->quoteName('c.coupon_code') . ' LIKE :code)')
+                ->bind(':name', $like)
+                ->bind(':code', $like);
+        }
+
+        if ($state === '0' || $state === '1')
+        {
+            $query->where($db->quoteName('c.published') . ' = ' . (int) $state);
+        }
+
+        if ($validity === 'valid' || $validity === 'expired')
+        {
+            $today  = Date::localNow('Y-m-d');
+            $usable = '((' . $db->quoteName('c.coupon_valid_to') . ' IS NULL OR ' . $db->quoteName('c.coupon_valid_to') . ' >= :today)'
+                . ' AND (' . $db->quoteName('c.coupon_limit') . ' = 0 OR ' . Coupon::usageSql('c.coupon_code') . ' < ' . $db->quoteName('c.coupon_limit') . '))';
+
+            $query->where($validity === 'valid' ? $usable : 'NOT ' . $usable)
+                ->bind(':today', $today);
+        }
+
+        return $query;
     }
 
     function getPagination()
@@ -52,12 +106,9 @@ class CouponsModel extends BaseDatabaseModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
+        $db->setQuery($this->getFilteredQuery()->select('COUNT(*)'));
 
-        $query->select('*');
-        $query->from($db->quoteName('#__ticketstation_coupons'));
-
-        $this->_total = $this->_getListCount($query, $this->getState('limitstart'), $this->getState('limit'));
+        $this->_total = (int) $db->loadResult();
 
         return $this->_total;
     }
@@ -66,12 +117,12 @@ class CouponsModel extends BaseDatabaseModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
-
         // coupon_used is the number of orders that carry the code (see Coupon::usage()); the
         // stored column is no longer kept up to date.
-        $query->select(['c.*', Coupon::usageSql('c.coupon_code') . ' AS coupon_used']);
-        $query->from($db->quoteName('#__ticketstation_coupons', 'c'));
+        $query = $this->getFilteredQuery()
+            ->select(['c.*', Coupon::usageSql('c.coupon_code') . ' AS coupon_used'])
+            ->order($this->getSortClause())
+            ->order($db->quoteName('c.coupon_id') . ' ASC');
 
         $db->setQuery($query, $this->getState('limitstart'), $this->getState('limit' ));
         $this->data = $db->loadObjectList();

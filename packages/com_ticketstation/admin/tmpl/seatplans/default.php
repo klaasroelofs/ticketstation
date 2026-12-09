@@ -13,6 +13,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -35,6 +36,20 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <div class="row">
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
+                <?php $filtersOn = ListControls::anyOn([$this->filters['state'], $this->filters['event'], $this->filters['venue']]); ?>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_TICKETS_SEARCH_DESC',
+                    'filters'           => [$this->lists['state'], $this->lists['event'], $this->lists['venue']],
+                    'active'            => $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
+
+                <?php if (!$this->items && ($this->filters['search'] !== '' || $filtersOn)) { ?>
+                    <div class="alert alert-info"><?= Text::_('JGLOBAL_NO_MATCHING_RESULTS'); ?></div>
+                <?php } ?>
+
                 <table class="table itemList">
                     <thead>
                     <tr>
@@ -42,8 +57,8 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                             <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
                         </td>
                         <th scope="col" class="w-1 text-center"><?php echo Text::_( 'COM_TICKETSTATION_PUBLISHING_STATE' ); ?></th>
-                        <th scope="col"><?php echo Text::_( 'COM_TICKETSTATION_TICKETNAME' ); ?></th>
-                        <th scope="col" class="d-none d-md-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_VENUE' ); ?></th>
+                        <th scope="col"><?= ListControls::sort('COM_TICKETSTATION_TICKETNAME', 'ticketname', $this->ordering, $this->direction); ?></th>
+                        <th scope="col" class="d-none d-md-table-cell"><?= ListControls::sort('COM_TICKETSTATION_VENUE', 'venue', $this->ordering, $this->direction); ?></th>
                         <th scope="col" class="text-center"><?php echo Text::_( 'COM_TICKETSTATION_SEATCHARTS' ); ?></th>
                         <th scope="col" class="w-10"></th>
                     </tr>
@@ -89,6 +104,8 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                         </tr>
                     <?php }  ?>
                 </table>
+
+                <?= $this->pagination->getListFooter(); ?>
             </div>
         </div>
     </div>
@@ -97,6 +114,7 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <input name = "option" type="hidden" value="com_ticketstation" />
     <input name = "controller" type="hidden" value="seatplans"/>
     <input name = "task" type="hidden" value="" />
+    <input name = "boxchecked" type="hidden" value="0"/>
     <?= HTMLHelper::_( 'form.token' ); ?>
 
 </form>

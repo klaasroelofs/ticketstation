@@ -44,6 +44,12 @@ class ClientsModel extends BaseDatabaseModel
 
         $this->populateListState('clients', [
             'search' => ['searchbox', '', 'string'],
+            'state'  => ['filter_state', '', 'string'],
+        ], [
+            'clientid'     => 'clientid',
+            'name'         => 'name',
+            'emailaddress' => 'emailaddress',
+            'default'      => 'clientid ASC',
         ]);
 
         $array = $app->getInput()->get('cid', array(0), 'array');
@@ -91,7 +97,15 @@ class ClientsModel extends BaseDatabaseModel
             $query->where('(' . implode(' OR ', $where) . ')');
         }
 
-        $query->order('clientid ASC');
+        $state = (string) $this->getState('filter.state');
+
+        if ($state === '0' || $state === '1')
+        {
+            $query->where($db->quoteName('published') . ' = ' . (int) $state);
+        }
+
+        $query->order($this->getSortClause());
+        $query->order($db->quoteName('clientid') . ' ASC');
 
         return $query;
 

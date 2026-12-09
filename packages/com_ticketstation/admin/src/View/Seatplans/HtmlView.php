@@ -20,6 +20,7 @@ use Joomla\CMS\Toolbar\ToolbarHelper;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanLayout;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 /**
  * Ticketstation Seatplans Admin View: the list of seat charts, and the seat plan editor
@@ -49,7 +50,36 @@ class HtmlView extends BaseHtmlView
         ToolbarHelper::custom('controlpanel', 'icon-home', '', 'COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT', false);
         Docs::toolbarButton('seating');
 
-        $this->items = $this->get('list');
+        $model = $this->getModel();
+
+        $this->filters = [
+            'search' => (string) $model->getState('filter.search'),
+            'event'  => (int) $model->getState('filter.event'),
+            'venue'  => (int) $model->getState('filter.venue'),
+            'state'  => (string) $model->getState('filter.state'),
+        ];
+
+        $this->ordering  = (string) $model->getState('list.ordering');
+        $this->direction = (string) $model->getState('list.direction');
+
+        $this->lists = [
+            'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
+                1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
+                0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
+            ], $this->filters['state']),
+            'event'    => ListControls::filter('filter_event', 'COM_TICKETSTATION_SELECTLIST_EVENT', ListControls::eventChoices(), $this->filters['event']),
+            'venue'    => ListControls::filter('filter_venue', 'COM_TICKETSTATION_SELECTLIST_VENUE', ListControls::venueChoices(), $this->filters['venue']),
+            'ordering' => ListControls::ordering([
+                'startdate'  => 'COM_TICKETSTATION_DATE',
+                'ticketname' => 'COM_TICKETSTATION_TICKETNAME',
+                'eventname'  => 'COM_TICKETSTATION_EVENTNAME',
+                'venue'      => 'COM_TICKETSTATION_VENUE',
+            ], $this->ordering, $this->direction),
+            'limit'    => ListControls::limit((int) $model->getState('limit')),
+        ];
+
+        $this->items      = $this->get('list');
+        $this->pagination = $this->get('pagination');
 
         parent::display($tpl);
 

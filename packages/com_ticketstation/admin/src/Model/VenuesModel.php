@@ -33,10 +33,46 @@ class VenuesModel extends BaseDatabaseModel
 
         $app    	= Factory::getApplication();
 
-        $this->populateListState('venues');
+        $this->populateListState('venues', [
+            'search' => ['searchbox', '', 'string'],
+            'state'  => ['filter_state', '', 'string'],
+        ], [
+            'id'      => 'id',
+            'venue'   => 'venue',
+            'city'    => 'city',
+            'default' => 'id ASC',
+        ]);
 
         $array = $app->getInput()->get('cid', array(0), 'array');
         $this->id = (int)$array[0];
+    }
+
+    /**
+     * The venues matching the search and filters, without columns or order.
+     *
+     * @return  \Joomla\Database\DatabaseQuery
+     */
+    private function getFilteredQuery()
+    {
+        $db     = Factory::getContainer()->get('DatabaseDriver');
+        $query  = $db->getQuery(true)->from($db->quoteName('#__ticketstation_venues'));
+        $search = (string) $this->getState('filter.search');
+        $state  = (string) $this->getState('filter.state');
+
+        if ($search !== '')
+        {
+            $like = '%' . $search . '%';
+            $query->where('(' . $db->quoteName('venue') . ' LIKE :venue OR ' . $db->quoteName('city') . ' LIKE :city)')
+                ->bind(':venue', $like)
+                ->bind(':city', $like);
+        }
+
+        if ($state === '0' || $state === '1')
+        {
+            $query->where($db->quoteName('published') . ' = ' . (int) $state);
+        }
+
+        return $query;
     }
 
     function getPagination()
@@ -53,12 +89,9 @@ class VenuesModel extends BaseDatabaseModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
+        $db->setQuery($this->getFilteredQuery()->select('COUNT(*)'));
 
-        $query->select('*');
-        $query->from($db->quoteName('#__ticketstation_venues'));
-
-        $this->_total = $this->_getListCount($query, $this->getState('limitstart'), $this->getState('limit'));
+        $this->_total = (int) $db->loadResult();
 
         return $this->_total;
     }
@@ -67,10 +100,10 @@ class VenuesModel extends BaseDatabaseModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
-
-        $query->select('*');
-        $query->from($db->quoteName('#__ticketstation_venues'));
+        $query = $this->getFilteredQuery()
+            ->select('*')
+            ->order($this->getSortClause())
+            ->order($db->quoteName('id') . ' ASC');
 
         $db->setQuery($query, $this->getState('limitstart'), $this->getState('limit' ));
         $this->data = $db->loadObjectList();
