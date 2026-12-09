@@ -199,6 +199,42 @@ class Date
     }
 
     /**
+     * The UTC bounds of a date range a user picked in a list filter, in the timezone screen()
+     * shows dates in: from the start of the first day up to (not including) the start of the
+     * day after the last one.
+     *
+     * @param   string  $from   The first day, Y-m-d, or '' for no lower bound.
+     * @param   string  $until  The last day, Y-m-d, or '' for no upper bound.
+     *
+     * @return  array  [from, until] as UTC 'Y-m-d H:i:s', null where there is no bound.
+     */
+    public static function screenDayBounds(string $from, string $until): array
+    {
+        $app      = Factory::getApplication();
+        $timezone = new \DateTimeZone($app->getIdentity()->getParam('timezone', $app->get('offset', 'UTC')));
+        $bounds   = [];
+
+        foreach ([[$from, ''], [$until, ' +1 day']] as [$day, $shift])
+        {
+            $utc = null;
+
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $day) && ($date = \DateTime::createFromFormat('!Y-m-d', (string) $day, $timezone)))
+            {
+                if ($shift !== '')
+                {
+                    $date->modify($shift);
+                }
+
+                $utc = $date->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+            }
+
+            $bounds[] = $utc;
+        }
+
+        return $bounds;
+    }
+
+    /**
      * A UTC date in the user's (or site's) timezone for the screen, in the calendar of the
      * site language. The counterpart of _() for what people read on screen.
      */

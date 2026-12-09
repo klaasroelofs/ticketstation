@@ -13,6 +13,7 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Invoice;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 // No direct access to this file
@@ -30,21 +31,35 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
+                <?php $filtersOn = ListControls::anyOn([$this->filters['sent'], $this->filters['datefrom'], $this->filters['dateto']]); ?>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_INVOICES_SEARCH_DESC',
+                    'filters'           => [
+                        $this->lists['sent'],
+                        ListControls::date('filter_datefrom', 'COM_TICKETSTATION_FILTER_DATE_FROM', $this->filters['datefrom']),
+                        ListControls::date('filter_dateto', 'COM_TICKETSTATION_FILTER_DATE_TO', $this->filters['dateto']),
+                    ],
+                    'active'            => $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
+
                 <table class="table itemList">
                     <thead>
                         <tr>
-                            <th scope="col" class="w-3"><?php echo Text::_( 'COM_TICKETSTATION_INVOICE_ID' ); ?></th>
+                            <th scope="col" class="w-3"><?= ListControls::sort('COM_TICKETSTATION_INVOICE_ID', 'number', $this->ordering, $this->direction, 'desc'); ?></th>
                             <th scope="col" class="w-3"><?php echo Text::_( 'COM_TICKETSTATION_ORDERCODE' ); ?></th>
-                            <th scope="col" class="w-10"><?php echo Text::_( 'COM_TICKETSTATION_CLIENT' ); ?></th>
-                            <th scope="col" class="w-5 d-none d-md-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_INVOICE_AMOUNT' ); ?></th>
-                            <th scope="col" class="w-6 d-none d-md-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_COUPON_ADDED' ); ?></th>
+                            <th scope="col" class="w-10"><?= ListControls::sort('COM_TICKETSTATION_CLIENT', 'name', $this->ordering, $this->direction); ?></th>
+                            <th scope="col" class="w-5 d-none d-md-table-cell text-center"><?= ListControls::sort('COM_TICKETSTATION_INVOICE_AMOUNT', 'amount', $this->ordering, $this->direction, 'desc'); ?></th>
+                            <th scope="col" class="w-6 d-none d-md-table-cell text-center"><?= ListControls::sort('COM_TICKETSTATION_COUPON_ADDED', 'invoicedate', $this->ordering, $this->direction, 'desc'); ?></th>
                             <th scope="col" class="w-3 text-center"><?php echo Text::_( 'COM_TICKETSTATION_SENT' ); ?></th>
                             <th scope="col" class="w-3 d-none d-md-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_INVOICE_DOWNLOAD' ); ?></th>
                         </tr>
                     </thead>
                     <?php if (count($this->items) == 0) { ?>
                         <tr>
-                            <td colspan="7" class="text-center"><?php echo Text::_( 'COM_TICKETSTATION_NO_ITEMS_FOUND' ); ?></td>
+                            <td colspan="7" class="text-center"><?= Text::_($this->filters['search'] !== '' || $filtersOn ? 'JGLOBAL_NO_MATCHING_RESULTS' : 'COM_TICKETSTATION_NO_ITEMS_FOUND'); ?></td>
                         </tr>
                     <?php } ?>
                     <?php
@@ -77,6 +92,8 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                         </tr>
                     <?php }  ?>
                 </table>
+
+                <?= $this->pagination->getListFooter(); ?>
             </div>
         </div>
     </div>
@@ -85,13 +102,5 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <input name = "controller" type="hidden" value="invoices"/>
     <input name = "task" type="hidden" value="" />
     <input name = "boxchecked" type="hidden" value="0"/>
-    <input name = "limitstart" type="hidden" value="<?php echo $this->pagination->limitstart; ?>" />
+    <?= \Joomla\CMS\HTML\HTMLHelper::_('form.token'); ?>
 </form>
-
-<table width="100%" border="0" align="center" cellpadding="1" cellspacing="1">
-    <tr>
-        <td>
-            <div align="center"><?php echo $this->pagination->getPagesLinks(); ?></div>
-        </td>
-    </tr>
-</table>

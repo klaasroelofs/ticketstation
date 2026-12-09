@@ -18,6 +18,7 @@ use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\YesNoSwitch;
 
 /**
@@ -59,6 +60,20 @@ class HtmlView extends BaseHtmlView
 
         $items = $this->get('list');
         $pagination = $this->get('pagination');
+
+        $model = $this->getModel();
+
+        $this->filters   = ['search' => (string) $model->getState('filter.search')];
+        $this->ordering  = (string) $model->getState('list.ordering');
+        $this->direction = (string) $model->getState('list.direction');
+
+        $this->listControls = [
+            'ordering' => ListControls::ordering([
+                'name' => 'COM_TICKETSTATION_SCANNING_USER',
+                'id'   => 'JGRID_HEADING_ID',
+            ], $this->ordering, $this->direction),
+            'limit'    => ListControls::limit((int) $model->getState('limit')),
+        ];
 
         $this->items = $items;
         $this->pagination = $pagination;

@@ -22,6 +22,7 @@ use Joomla\Utilities\ArrayHelper;
 use stdClass;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\CustomerNote;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\eTicketsMessage;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\History;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Invoice;
@@ -476,29 +477,7 @@ class BoxofficeModel extends ListModel
      */
     private function getDateBounds()
     {
-        $app      = Factory::getApplication();
-        $timezone = new \DateTimeZone($app->getIdentity()->getParam('timezone', $app->get('offset', 'UTC')));
-        $bounds   = [];
-
-        foreach (['datefrom' => '', 'dateto' => ' +1 day'] as $name => $shift)
-        {
-            $day = (string) $this->getState('filter.' . $name);
-            $utc = null;
-
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) && ($date = \DateTime::createFromFormat('!Y-m-d', $day, $timezone)))
-            {
-                if ($shift !== '')
-                {
-                    $date->modify($shift);
-                }
-
-                $utc = $date->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
-            }
-
-            $bounds[] = $utc;
-        }
-
-        return $bounds;
+        return Date::screenDayBounds((string) $this->getState('filter.datefrom'), (string) $this->getState('filter.dateto'));
     }
 
     /**

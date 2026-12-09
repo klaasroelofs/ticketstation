@@ -35,7 +35,13 @@ class ScannersModel extends BaseDatabaseModel
 
         $app    = Factory::getApplication();
 
-        $this->populateListState('scanners');
+        $this->populateListState('scanners', [
+            'search' => ['searchbox', '', 'string'],
+        ], [
+            'id'      => 's.id',
+            'name'    => 'u.name',
+            'default' => 'name ASC',
+        ]);
 
         $array = $app->getInput()->get('cid', array(0), 'array');
         $this->id = (int)$array[0];
@@ -67,29 +73,51 @@ class ScannersModel extends BaseDatabaseModel
         return $this->_pagination;
     }
 
+    /**
+     * The scanner users matching the search (name or username), without columns or order.
+     *
+     * @return  \Joomla\Database\DatabaseQuery
+     */
+    private function getFilteredQuery()
+    {
+        $db     = Factory::getContainer()->get('DatabaseDriver');
+        $search = (string) $this->getState('filter.search');
+
+        $query = $db->getQuery(true)
+            ->from($db->quoteName('#__ticketstation_scannermap', 's'))
+            ->join('LEFT', $db->quoteName('#__users', 'u') . ' ON (' . $db->quoteName('s.userid') . ' = ' . $db->quoteName('u.id') . ')');
+
+        if ($search !== '')
+        {
+            $like = '%' . $search . '%';
+            $query->where('(' . $db->quoteName('u.name') . ' LIKE :name OR ' . $db->quoteName('u.username') . ' LIKE :username)')
+                ->bind(':name', $like)
+                ->bind(':username', $like);
+        }
+
+        return $query;
+    }
+
     function getTotal()
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
+        $db->setQuery($this->getFilteredQuery()->select('COUNT(*)'));
 
-        $query->select('*');
-        $query->from($db->quoteName('#__ticketstation_scannermap'));
-
-        return $this->_getListCount($query, $this->getState('limitstart'), $this->getState('limit'));
+        return (int) $db->loadResult();
     }
 
     function getList()
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
+        $query = $this->getFilteredQuery()
+            ->select(['s.*', 'u.name'])
+            ->order($this->getSortClause())
+            ->order($db->quoteName('s.id') . ' ASC');
 
-        $query->select(['s.*', 'u.name']);
-        $query->from($db->quoteName('#__ticketstation_scannermap', 's'));
-        $query->join('LEFT', $db->quoteName('#__users', 'u') . ' ON (' . $db->quoteName('s.userid') . ' = ' . $db->quoteName('u.id') . ')');
+        $db->setQuery($query, $this->getState('limitstart'), $this->getState('limit'));
 
-        $db->setQuery($query);
         return $db->loadObjectList();
     }
 

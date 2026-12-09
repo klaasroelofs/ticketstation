@@ -15,6 +15,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\CMS\Pagination\Pagination;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
 
 /**
@@ -36,11 +37,35 @@ class TransactionsModel extends BaseDatabaseModel
         parent::__construct();
 
         $this->populateListState('transactions', [
-            'search' => ['searchbox', '', 'string'],
+            'search'   => ['searchbox', '', 'string'],
+            'provider' => ['filter_provider', '', 'string'],
+            'type'     => ['filter_type', '', 'string'],
+            'datefrom' => ['filter_datefrom', '', 'string'],
+            'dateto'   => ['filter_dateto', '', 'string'],
+        ], [
+            'date'    => 't.date, t.pid',
+            'amount'  => 't.amount',
+            'name'    => 'c.name',
+            'default' => 'date DESC',
         ]);
+    }
 
+    /**
+     * The providers and payment methods that occur in the transactions, for the filters.
+     *
+     * @return  object[]  provider, type
+     */
+    public function getMethodOptions()
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
 
+        $db->setQuery($db->getQuery(true)
+            ->select('DISTINCT ' . $db->quoteName('provider') . ', ' . $db->quoteName('type'))
+            ->from($db->quoteName('#__ticketstation_transactions'))
+            ->where(TestData::condition('test'))
+            ->order([$db->quoteName('provider'), $db->quoteName('type')]));
 
+        return $db->loadObjectList();
     }
 
 
@@ -87,7 +112,34 @@ class TransactionsModel extends BaseDatabaseModel
             $query->where('(' . implode(' OR ', $where) . ')');
         }
 
-        $query->order('pid DESC');
+        $provider = (string) $this->getState('filter.provider');
+        $type     = (string) $this->getState('filter.type');
+
+        if ($provider !== '')
+        {
+            $query->where($db->quoteName('t.provider') . ' = :provider')->bind(':provider', $provider);
+        }
+
+        if ($type !== '')
+        {
+            $query->where($db->quoteName('t.type') . ' = :type')->bind(':type', $type);
+        }
+
+        // The transaction dates are stored in UTC; the days are those of the screen (see Date).
+        [$from, $until] = Date::screenDayBounds((string) $this->getState('filter.datefrom'), (string) $this->getState('filter.dateto'));
+
+        if ($from !== null)
+        {
+            $query->where($db->quoteName('t.date') . ' >= :from')->bind(':from', $from);
+        }
+
+        if ($until !== null)
+        {
+            $query->where($db->quoteName('t.date') . ' < :until')->bind(':until', $until);
+        }
+
+        $query->order($this->getSortClause());
+        $query->order($db->quoteName('t.pid') . ' DESC');
 
         return $query;
     }

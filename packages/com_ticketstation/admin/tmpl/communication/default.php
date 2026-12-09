@@ -13,6 +13,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
 use Ticketstation\Component\Ticketstation\Administrator\Model\CommunicationModel;
 
@@ -30,6 +31,9 @@ $reminderOn = (int) ($this->config->reminder_on ?? 0) === 1;
 $hours      = max(1, (int) ($this->config->reminder_hours ?? 24) ?: 24);
 $configLink = Route::_('index.php?option=com_ticketstation&view=configuration');
 $columns    = $this->walletOn ? 7 : 6;
+
+// Joomla's script for Clear and the rows-per-page select (see ListControls).
+HTMLHelper::_('searchtools.form', '#adminForm', ['searchFieldSelector' => '#searchbox']);
 
 $periods = [
     CommunicationModel::PERIOD_UPCOMING => 'COM_TICKETSTATION_COMMUNICATION_PERIOD_UPCOMING',
@@ -86,7 +90,7 @@ $sent = static function (int $count, ?string $last, string $key) use ($dateTime)
                                 </div>
                             </div>
                             <div class="filter-search-actions btn-group">
-                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-clear" onclick="document.getElementById('searchbox').value='';this.form.submit();">
+                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-clear">
                                     <?= Text::_('JSEARCH_FILTER_CLEAR'); ?>
                                 </button>
                             </div>
@@ -97,6 +101,9 @@ $sent = static function (int $count, ?string $last, string $key) use ($dateTime)
                                         <option value="<?= $value; ?>"<?= $this->filters['period'] === $value ? ' selected' : ''; ?>><?= Text::_($key); ?></option>
                                     <?php } ?>
                                 </select>
+                            </div>
+                            <div class="ordering-select">
+                                <div class="js-stools-field-list"><?= ListControls::limit((int) $this->pagination->limit); ?></div>
                             </div>
                         </div>
                     </div>

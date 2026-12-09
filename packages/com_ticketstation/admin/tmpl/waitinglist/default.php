@@ -13,6 +13,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -29,23 +30,33 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
+                <?php $filtersOn = ListControls::anyOn([$this->filters['event'], $this->filters['ticket'], $this->filters['confirmed']]); ?>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_WAITINGLIST_SEARCH_DESC',
+                    'filters'           => [$this->lists['event'], $this->lists['ticket'], $this->lists['confirmed']],
+                    'active'            => $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
+
                 <table class="table itemList">
                     <thead>
                         <tr>
                             <td class="w-1 text-center">
                                 <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
                             </td>
-                            <th scope="col" class="w-10"><?php echo Text::_( 'COM_TICKETSTATION_EVENT' ); ?></th>
+                            <th scope="col" class="w-10"><?= ListControls::sort('COM_TICKETSTATION_EVENT', 'eventname', $this->ordering, $this->direction); ?></th>
                             <th scope="col" class="w-10"><?php echo Text::_( 'COM_TICKETSTATION_TICKET' ); ?></th>
-                            <th scope="col" class="w-10"><?php echo Text::_( 'COM_TICKETSTATION_CLIENT' ); ?></th>
+                            <th scope="col" class="w-10"><?= ListControls::sort('COM_TICKETSTATION_CLIENT', 'name', $this->ordering, $this->direction); ?></th>
                             <th scope="col" class="w-5 d-none d-lg-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_WAITINGLIST_ORDER' ); ?></th>
                             <th scope="col" class="w-3 text-center"><?php echo Text::_( 'COM_TICKETSTATION_CONFIRMED' ); ?></th>
-                            <th scope="col" class="w-6 d-none d-lg-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_COUPON_ADDED' ); ?></th>
+                            <th scope="col" class="w-6 d-none d-lg-table-cell text-center"><?= ListControls::sort('COM_TICKETSTATION_COUPON_ADDED', 'date_added', $this->ordering, $this->direction); ?></th>
                         </tr>
                     </thead>
                     <?php if (count($this->items) == 0) { ?>
                         <tr>
-                            <td colspan="7" class="text-center"><?php echo Text::_( 'COM_TICKETSTATION_NO_ITEMS_FOUND' ); ?></td>
+                            <td colspan="7" class="text-center"><?= Text::_($this->filters['search'] !== '' || $filtersOn ? 'JGLOBAL_NO_MATCHING_RESULTS' : 'COM_TICKETSTATION_NO_ITEMS_FOUND'); ?></td>
                         </tr>
                     <?php } ?>
                     <?php
@@ -79,6 +90,8 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                         </tr>
                     <?php }  ?>
                 </table>
+
+                <?= $this->pagination->getListFooter(); ?>
             </div>
         </div>
     </div>
@@ -87,14 +100,5 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <input name = "controller" type="hidden" value="waitinglist"/>
     <input name = "task" type="hidden" value="" />
     <input name = "boxchecked" type="hidden" value="0"/>
-    <input name = "limitstart" type="hidden" value="<?php echo $this->pagination->limitstart; ?>" />
     <?= HTMLHelper::_( 'form.token' ); ?>
 </form>
-
-<table width="100%" border="0" align="center" cellpadding="1" cellspacing="1">
-    <tr>
-        <td>
-            <div align="center"><?php echo $this->pagination->getPagesLinks(); ?></div>
-        </td>
-    </tr>
-</table>

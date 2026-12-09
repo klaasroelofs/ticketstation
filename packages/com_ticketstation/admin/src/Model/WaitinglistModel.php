@@ -31,9 +31,17 @@ class WaitinglistModel extends BaseDatabaseModel
     {
         parent::__construct();
 
-        $app = Factory::getApplication();
-
-        $this->populateListState('waitinglist');
+        $this->populateListState('waitinglist', [
+            'search'    => ['searchbox', '', 'string'],
+            'event'     => ['filter_event', 0, 'int'],
+            'ticket'    => ['filter_ticket', 0, 'int'],
+            'confirmed' => ['filter_confirmed', '', 'string'],
+        ], [
+            'date_added' => 'w.date_added, w.id',
+            'eventname'  => 'e.eventname',
+            'name'       => 'c.name',
+            'default'    => 'date_added ASC',
+        ]);
     }
 
     function getPagination()
@@ -51,27 +59,80 @@ class WaitinglistModel extends BaseDatabaseModel
      * promoted entry, with event/ticket names and client details (client is only known once
      * the customer has bound their details at checkout - see CheckoutModel::itemsupdate()).
      * Already-promoted (processed = 1) entries are no longer "waiting", they're real orders
-     * in the Box Office, so they're excluded here.
+     * in the Box Office, so they're excluded here. The search and filters narrow it down.
      */
     private function getBaseQuery($db)
     {
-        return $db->getQuery(true)
-            ->select(['w.*', 'e.eventname', 't.ticketname', 'c.name AS client_name', 'c.emailaddress AS client_email'])
+        $query = $db->getQuery(true)
             ->from($db->quoteName('#__ticketstation_waitinglist', 'w'))
             ->where(TestData::condition('w.test'))
             ->join('LEFT', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('e.eventid') . ' = ' . $db->quoteName('w.eventid'))
             ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 't') . ' ON ' . $db->quoteName('t.ticketid') . ' = ' . $db->quoteName('w.ticketid'))
             ->join('LEFT', $db->quoteName('#__ticketstation_clients', 'c') . ' ON ' . $db->quoteName('c.clientid') . ' = ' . $db->quoteName('w.userid'))
             ->where($db->quoteName('w.processed') . ' = 0');
+
+        $search    = (string) $this->getState('filter.search');
+        $event     = (int) $this->getState('filter.event');
+        $ticket    = (int) $this->getState('filter.ticket');
+        $confirmed = (string) $this->getState('filter.confirmed');
+
+        if ($search !== '')
+        {
+            $like = '%' . $search . '%';
+            $query->where('(' . $db->quoteName('c.name') . ' LIKE :name OR ' . $db->quoteName('c.emailaddress') . ' LIKE :email OR '
+                    . $db->quoteName('w.ordercode') . ' LIKE :order)')
+                ->bind(':name', $like)
+                ->bind(':email', $like)
+                ->bind(':order', $like);
+        }
+
+        if ($event > 0)
+        {
+            $query->where($db->quoteName('w.eventid') . ' = ' . $event);
+        }
+
+        if ($ticket > 0)
+        {
+            $query->where($db->quoteName('w.ticketid') . ' = ' . $ticket);
+        }
+
+        if ($confirmed === '0' || $confirmed === '1')
+        {
+            $query->where($db->quoteName('w.confirmed') . ' = ' . (int) $confirmed);
+        }
+
+        return $query;
+    }
+
+    /**
+     * The events and tickets that have people waiting, for the filters: eventid, eventname,
+     * eventdate, ticketid, ticketname.
+     *
+     * @return  object[]
+     */
+    public function getFilterOptions()
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select('DISTINCT ' . implode(', ', $db->quoteName(['w.eventid', 'e.eventname', 'e.eventdate', 'w.ticketid', 't.ticketname'])))
+            ->from($db->quoteName('#__ticketstation_waitinglist', 'w'))
+            ->join('LEFT', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('e.eventid') . ' = ' . $db->quoteName('w.eventid'))
+            ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 't') . ' ON ' . $db->quoteName('t.ticketid') . ' = ' . $db->quoteName('w.ticketid'))
+            ->where(TestData::condition('w.test'))
+            ->where($db->quoteName('w.processed') . ' = 0')
+            ->order([$db->quoteName('e.eventdate') . ' DESC', $db->quoteName('t.ticketname')]));
+
+        return $db->loadObjectList();
     }
 
     function getTotal()
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $this->getBaseQuery($db);
+        $db->setQuery($this->getBaseQuery($db)->select('COUNT(*)'));
 
-        $this->_total = $this->_getListCount($query, $this->getState('limitstart'), $this->getState('limit'));
+        $this->_total = (int) $db->loadResult();
 
         return $this->_total;
     }
@@ -80,7 +141,11 @@ class WaitinglistModel extends BaseDatabaseModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $this->getBaseQuery($db)->order($db->quoteName('w.date_added') . ' ASC');
+        // The queue order by default: who signed up first, first.
+        $query = $this->getBaseQuery($db)
+            ->select(['w.*', 'e.eventname', 't.ticketname', 'c.name AS client_name', 'c.emailaddress AS client_email'])
+            ->order($this->getSortClause())
+            ->order($db->quoteName('w.id') . ' ASC');
 
         $db->setQuery($query, $this->getState('limitstart'), $this->getState('limit'));
 

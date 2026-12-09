@@ -13,6 +13,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 use \Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Administrator\Payment\ProviderRegistry;
 
@@ -23,7 +24,6 @@ $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_TRANSACTIONS_TITLE') . ' - ' . $app->get('sitename'));
 $wa = $document->getWebAssetManager();
 $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketstation\assets\css\ticketstation.css');
-$wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administrator/atum/css/system/searchtools/searchtools.css');
 ?>
 
 <form action="<?php echo Route::_('index.php?option=com_ticketstation&view=transactions'); ?>" method="post" name="adminForm" id="adminForm" >
@@ -32,41 +32,34 @@ $wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administr
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
-                <div class="js-stools" role="search">
-                    <div class="js-stools-container-bar">
-                        <div class="btn-toolbar">
-                            <div class="filter-search-bar btn-group">
-                                <div class="input-group">
-                                    <input type="text" name="searchbox" id="searchbox" value="<?= $this->lists['search'];?>" class="form-control" aria-describedby="filter_search-desc" placeholder="<?= Text::_('JSEARCH_FILTER'); ?>" inputmode="search">
-                                    <div role="tooltip" id="filter_search-desc" class="filter-search-bar__description">
-                                        <?= Text::_('COM_TICKETSTATION_TRANSACTIONS_SEARCH_DESC'); ?>
-                                    </div>
-                                    <span class="filter-search-bar__label visually-hidden">
-                                        <label id="filter_search-lbl" for="searchbox"><?= Text::_('JSEARCH_FILTER'); ?></label>
-                                    </span>
-                                    <button type="submit" class="filter-search-bar__button btn btn-primary" aria-label="<?= Text::_('JSEARCH_FILTER_SUBMIT'); ?>">
-                                        <span class="filter-search-bar__button-icon icon-search" aria-hidden="true"></span>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="filter-search-actions btn-group">
-                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-clear" onclick="document.getElementById('searchbox').value='';this.form.submit();">
-                                    <?= Text::_('JSEARCH_FILTER_CLEAR'); ?>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <?php $filtersOn = ListControls::anyOn([$this->filters['provider'], $this->filters['type'], $this->filters['datefrom'], $this->filters['dateto']]); ?>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_TRANSACTIONS_SEARCH_DESC',
+                    'filters'           => [
+                        $this->lists['provider'],
+                        $this->lists['type'],
+                        ListControls::date('filter_datefrom', 'COM_TICKETSTATION_FILTER_DATE_FROM', $this->filters['datefrom']),
+                        ListControls::date('filter_dateto', 'COM_TICKETSTATION_FILTER_DATE_TO', $this->filters['dateto']),
+                    ],
+                    'active'            => $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
+
+                <?php if (!$this->items && ($this->filters['search'] !== '' || $filtersOn)) { ?>
+                    <div class="alert alert-info"><?= Text::_('JGLOBAL_NO_MATCHING_RESULTS'); ?></div>
+                <?php } ?>
 
                 <table class="table itemList">
                     <thead>
                         <tr>
-                            <th scope="col"><?php echo Text::_( 'COM_TICKETSTATION_DATE' ); ?></th>
-                            <th scope="col"><?php echo Text::_( 'COM_TICKETSTATION_CLIENT' ); ?></th>
+                            <th scope="col"><?= ListControls::sort('COM_TICKETSTATION_DATE', 'date', $this->ordering, $this->direction, 'desc'); ?></th>
+                            <th scope="col"><?= ListControls::sort('COM_TICKETSTATION_CLIENT', 'name', $this->ordering, $this->direction); ?></th>
                             <th scope="col" class="w-10 d-none d-md-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_ORDERCODE' ); ?></th>
                             <th scope="col" class="w-10 d-none d-lg-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_PAYMENT_TYPE' ); ?></th>
                             <th scope="col" class="w-10 d-none d-lg-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_PAYMENT_PROVIDER' ); ?></th>
-                            <th scope="col" class="w-10 d-none d-lg-table-cell"><?php echo Text::_( 'COM_TICKETSTATION_TRANSACTION_AMOUNT' ); ?></th>
+                            <th scope="col" class="w-10 d-none d-lg-table-cell"><?= ListControls::sort('COM_TICKETSTATION_TRANSACTION_AMOUNT', 'amount', $this->ordering, $this->direction, 'desc'); ?></th>
                         </tr>
                     </thead>
 
