@@ -113,6 +113,9 @@ $progress = function (int $done) use ($status) {
                             <?php } else { ?>
                                 <span class="badge bg-danger"><?= Text::_('COM_TICKETSTATION_UNPAID_OVERVIEW'); ?></span>
                             <?php } ?>
+                            <?php if ($status->keep === 1) { ?>
+                                <span class="badge bg-primary" title="<?= Text::_('COM_TICKETSTATION_BOXOFFICE_KEPT_HINT'); ?>"><span class="fa fa-thumbtack" aria-hidden="true"></span> <?= Text::_('COM_TICKETSTATION_BOXOFFICE_KEPT_BADGE'); ?></span>
+                            <?php } ?>
                             <?php if ($this->refunded > 0) { ?>
                                 <span class="badge bg-info"><?= Text::_(Refund::isFull($this->refunded, $this->paidAmount) ? 'COM_TICKETSTATION_REFUND_BADGE_FULL' : 'COM_TICKETSTATION_REFUND_BADGE_PARTIAL'); ?>: <?= Price::format($this->refunded, $valuta); ?></span>
                             <?php } ?>

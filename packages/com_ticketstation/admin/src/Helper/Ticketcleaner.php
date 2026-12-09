@@ -43,7 +43,8 @@ class Ticketcleaner
             ->where($db->quoteName('ordercode') . ' = ' . (int) $ordercode)
             ->where($db->quoteName('paid') . ' = 0')
             ->where($db->quoteName('userid') . ' = 0')
-            ->where($db->quoteName('published') . ' = 0');
+            ->where($db->quoteName('published') . ' = 0')
+            ->where($db->quoteName('keep') . ' = 0');
 
         $db->setQuery($query);
         $oldest = $db->loadResult();
@@ -95,7 +96,9 @@ class Ticketcleaner
             ->where($db->quoteName('o.orderdate') . ' < ' . $db->quote($cleanup))
             ->where($db->quoteName('o.paid') . ' = 0')
             ->where($db->quoteName('o.userid') . ' = 0')
-            ->where($db->quoteName('o.published') . ' = 0');
+            ->where($db->quoteName('o.published') . ' = 0')
+            // An order an admin marked as kept is never removed.
+            ->where($db->quoteName('o.keep') . ' = 0');
 
         $db->setQuery($query);
         $data = $db->loadObjectList();
@@ -108,7 +111,8 @@ class Ticketcleaner
                 $db->quoteName('orderdate') . ' < ' . $db->quote($cleanup),
                 $db->quoteName('paid') . ' = 0',
                 $db->quoteName('userid') . ' = 0',
-                $db->quoteName('published') . ' = 0'
+                $db->quoteName('published') . ' = 0',
+                $db->quoteName('keep') . ' = 0'
             );
 
             $query->delete($db->quoteName('#__ticketstation_orders'));
@@ -158,8 +162,9 @@ class Ticketcleaner
             // The coupon goes into the History snapshot, for the Box Office's list of removed orders.
             ->join('LEFT', $db->quoteName('#__ticketstation_ordertotals', 'ot') . ' ON (' . $db->quoteName('ot.ordercode') . ' = ' . $db->quoteName('o.ordercode') . ')')
             ->where('COALESCE(' . $db->quoteName('o.payment_requested') . ', ' . $db->quoteName('o.orderdate') . ') < ' . $db->quote($cleanup_pending))
-            ->where('(' . $db->quoteName('o.paid') . ' = ' . $db->quote(0) . ' OR ' . $db->quoteName('o.paid') . ' = ' . $db->quote(3) . ')');
-            //->where($db->quoteName('o.published') . ' = 1');
+            ->where('(' . $db->quoteName('o.paid') . ' = ' . $db->quote(0) . ' OR ' . $db->quoteName('o.paid') . ' = ' . $db->quote(3) . ')')
+            // An order an admin marked as kept is never removed.
+            ->where($db->quoteName('o.keep') . ' = 0');
 
         $db->setQuery($query);
         $data_pending = $db->loadObjectList();
@@ -170,8 +175,8 @@ class Ticketcleaner
 
             $conditions = array(
                 'COALESCE(' . $db->quoteName('payment_requested') . ', ' . $db->quoteName('orderdate') . ') < ' . $db->quote($cleanup_pending),
-                '(' . $db->quoteName('paid') . ' = ' . $db->quote(0) . ' OR ' . $db->quoteName('paid') . ' = ' . $db->quote(3) . ')'
-                //$db->quoteName('published') . ' = 1'
+                '(' . $db->quoteName('paid') . ' = ' . $db->quote(0) . ' OR ' . $db->quoteName('paid') . ' = ' . $db->quote(3) . ')',
+                $db->quoteName('keep') . ' = 0'
             );
 
             $query->delete($db->quoteName('#__ticketstation_orders'));

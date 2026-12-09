@@ -151,7 +151,7 @@ class BoxofficeModel extends ListModel
             'method'    => ['filter_ordering_method', '', 'string'],
             'discount'  => ['filter_ordering_discount', 0, 'int'],
             'blocked'   => ['filter_ordering_blocked', 0, 'int'],
-            'confirmed' => ['filter_ordering_confirmed', 0, 'int'],
+            'keep'      => ['filter_ordering_keep', 0, 'int'],
             'datefrom'  => ['filter_datefrom', '', 'string'],
             'dateto'    => ['filter_dateto', '', 'string'],
         ], [
@@ -683,12 +683,12 @@ class BoxofficeModel extends ListModel
             $query->having('SUM(COALESCE(' . $db->quoteName('a.blacklisted') . ', 0) = 1) ' . ($blocked === 1 ? '> 0' : '= 0'));
         }
 
-        // Confirmed is the order's published flag, as the list shows it.
-        $confirmed = (int) $this->getState('filter.confirmed');
+        // Kept: marked so the automatic cleanup never removes the order.
+        $keep = (int) $this->getState('filter.keep');
 
-        if ($confirmed === 1 || $confirmed === 2)
+        if ($keep === 1 || $keep === 2)
         {
-            $query->having('MAX(COALESCE(' . $db->quoteName('a.published') . ', 0)) ' . ($confirmed === 1 ? '= 1' : '<> 1'));
+            $query->having('MAX(' . $db->quoteName('a.keep') . ') ' . ($keep === 1 ? '= 1' : '= 0'));
         }
 
         $discount = (int) $this->getState('filter.discount');
@@ -831,7 +831,7 @@ class BoxofficeModel extends ListModel
                 'SUM(COALESCE(a.pdfcreated, 0) = 1) AS created_tickets',
                 'SUM(COALESCE(a.pdfsent, 0) = 1) AS sent_tickets',
                 'MAX(COALESCE(a.downloaded, 0)) AS downloaded',
-                'MAX(a.published) AS published',
+                'MAX(a.keep) AS keep',
                 'SUM(a.price) AS tickets_amount',
                 ($line !== '' ? 'SUM(' . $line . ')' : 'NULL') . ' AS matching_tickets',
             ])
@@ -924,7 +924,7 @@ class BoxofficeModel extends ListModel
 
         $filterScanned   = (int) $this->getState('filter.scanned');
         $filterBlocked   = (int) $this->getState('filter.blocked');
-        $filterConfirmed = (int) $this->getState('filter.confirmed');
+        $filterKeep      = (int) $this->getState('filter.keep');
         $filterDiscount  = (int) $this->getState('filter.discount');
 
         [$from, $until] = $this->getDateBounds();
@@ -1006,8 +1006,8 @@ class BoxofficeModel extends ListModel
                 || ($filterScanned === 3 && $scanned < $count)
                 || ($filterBlocked === 1 && !$blocked)
                 || ($filterBlocked === 2 && $blocked)
-                || ($filterConfirmed === 1 && (int) $first->published !== 1)
-                || ($filterConfirmed === 2 && (int) $first->published === 1)
+                // A removed order was never kept.
+                || $filterKeep === 1
                 || $filterDiscount === 1
                 || ($from !== null && $orderdate < $from)
                 || ($until !== null && $orderdate >= $until))
@@ -1116,7 +1116,7 @@ class BoxofficeModel extends ListModel
                 'created_tickets' => $count('pdfcreated'),
                 'sent_tickets'    => $count('pdfsent'),
                 'downloaded'      => $count('downloaded') > 0 ? 1 : 0,
-                'published'       => $candidate->first->published,
+                'keep'            => 0,
                 'coupon'          => $candidate->first->coupon ?? null,
                 'orderprice'      => $transaction && (float) $transaction->amount > 0 ? (float) $transaction->amount : round($tickets, PaymentCurrencies::decimals()),
                 'transaction_pid' => $transaction->pid ?? null,
@@ -1821,43 +1821,50 @@ class BoxofficeModel extends ListModel
         return $db->loadObjectList();
     }
 
-    function publish($cid = [], $publish = 1)
+    /**
+     * Marks orders as kept (1), so the automatic cleanup never removes them, or allows their
+     * removal again (0). Only orders that still exist and change are logged in their history.
+     *
+     * @param   array    $cid   Ordercodes.
+     * @param   integer  $keep  1 to keep, 0 to allow automatic removal.
+     *
+     * @return  boolean
+     */
+    public function keep(array $cid, int $keep): bool
     {
-        ## Count the cids
-        if (count($cid))
+        ArrayHelper::toInteger($cid);
+        $cid = array_filter($cid);
+
+        if (!$cid)
         {
+            return false;
+        }
 
-            ## Make cids safe, against SQL injections
-            ArrayHelper::toInteger($cid);
-            ## Implode cids for more actions (when more selected)
-            $cids = implode(',', $cid);
+        $keep = $keep ? 1 : 0;
+        $db   = Factory::getContainer()->get('DatabaseDriver');
 
-            $db = Factory::getContainer()->get('DatabaseDriver');
+        $changed = $db->setQuery($db->getQuery(true)
+            ->select('DISTINCT ' . $db->quoteName('ordercode'))
+            ->from($db->quoteName('#__ticketstation_orders'))
+            ->whereIn($db->quoteName('ordercode'), $cid)
+            ->where($db->quoteName('keep') . ' <> ' . $keep))
+            ->loadColumn();
 
-            $query = $db->getQuery(true);
+        if (!$changed)
+        {
+            return true;
+        }
 
-            $fields = [
-                $db->quoteName('published') . ' = ' . (int) $publish,
-            ];
+        $db->setQuery($db->getQuery(true)
+            ->update($db->quoteName('#__ticketstation_orders'))
+            ->set($db->quoteName('keep') . ' = ' . $keep)
+            ->whereIn($db->quoteName('ordercode'), array_map('intval', $changed)))
+            ->execute();
 
-            $conditions = [
-                $db->quoteName('ordercode') . ' IN (' . $cids . ')',
-            ];
-
-            $query->update($db->quoteName('#__ticketstation_orders'))->set($fields)->where($conditions);
-
-            $db->setQuery($query);
-
-            $result = $db->execute();
-
-            if ( ! $result)
-            {
-                return false;
-            }
-
-            foreach ($cid as $ordercode) {
-                History::log($ordercode, $publish ? 'order_published' : 'order_unpublished', $publish ? 'Order published' : 'Order unpublished');
-            }
+        foreach ($changed as $ordercode)
+        {
+            History::log((int) $ordercode, $keep ? 'order_kept' : 'order_keep_removed',
+                $keep ? 'Kept: not removed automatically' : 'Automatic removal allowed again');
         }
 
         return true;

@@ -46,7 +46,7 @@ class BoxofficeController extends BaseController {
         parent::__construct($config, $factory, $app, $input);
 
         $this->registerTask( 'add' , 'edit' );
-        $this->registerTask('unpublish','publish');
+        $this->registerTask('allowremoval', 'keep');
         $this->registerTask('apply','save' );
     }
 
@@ -456,10 +456,21 @@ class BoxofficeController extends BaseController {
         $cid = $this->input->get('cid', array(), 'array');
         ArrayHelper::toInteger($cid);
 
+        // From the order page: that one order, and back to it.
+        $ordercode = $this->input->getInt('ordercode', 0);
+
+        if (!$cid && $ordercode > 0)
+        {
+            $cid  = [$ordercode];
+            $link .= '&task=edit&cid=' . $ordercode;
+        }
+
         if (count( $cid ) < 1)
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_PLEASE_SELECT_ORDER'), 'error');
             $this->setRedirect($link);
+
+            return;
         }
 
         $db = Factory::getContainer()->get('DatabaseDriver');
@@ -675,7 +686,7 @@ class BoxofficeController extends BaseController {
     }
 
     /**
-     * Resend Payment for the order that is open.
+     * Send payment request for the order that is open.
      */
     function sendpaymentrequest()
     {
@@ -935,28 +946,40 @@ class BoxofficeController extends BaseController {
         $this->setRedirect('index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode);
     }
 
-    function publish()
+    ## Keep: the automatic cleanup never removes the selected orders. "allowremoval" undoes it.
+    function keep()
     {
-
         $app  = Factory::getApplication();
         $link = 'index.php?option=com_ticketstation&controller=boxoffice';
 
         $cid = $this->input->get('cid', array(), 'array');
         ArrayHelper::toInteger($cid);
 
-        if (count( $cid ) < 1) {
-            $app->enqueueMessage(Text::_('COM_TICKETSTATION_TICKETS_PUBLISH_NO_ITEMS'), 'error');
-            $this->setRedirect($link);
+        // From the order page: that one order, and back to it.
+        $ordercode = $this->input->getInt('ordercode', 0);
+
+        if (!$cid && $ordercode > 0)
+        {
+            $cid  = [$ordercode];
+            $link .= '&task=edit&cid=' . $ordercode;
         }
 
-        $publish = ($this->getTask() == 'publish') ? 1 : 0;
-
-        $model = $this->getModel('boxoffice');
-
-        if(!$model->publish($cid, $publish))
+        if (count($cid) < 1)
         {
-            $app->enqueueMessage(Text::_('COM_TICKETSTATION_TICKETS_PUBLISH_ERROR'), 'error');
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_PLEASE_SELECT_ORDER'), 'error');
             $this->setRedirect($link);
+            return;
+        }
+
+        $keep = $this->getTask() === 'keep' ? 1 : 0;
+
+        if (!$this->getModel('boxoffice')->keep($cid, $keep))
+        {
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_ERROR_TICKETBOX'), 'error');
+        }
+        else
+        {
+            $app->enqueueMessage(Text::_($keep ? 'COM_TICKETSTATION_BOXOFFICE_KEPT' : 'COM_TICKETSTATION_BOXOFFICE_KEEP_REMOVED'));
         }
 
         $this->setRedirect($link);

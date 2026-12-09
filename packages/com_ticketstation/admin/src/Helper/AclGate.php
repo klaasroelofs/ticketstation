@@ -217,8 +217,8 @@ class AclGate
             'unlock'             => self::BOXOFFICE,
             'savereference'      => self::BOXOFFICE,
             'deletereference'    => self::BOXOFFICE,
-            'publish'            => self::BOXOFFICE,
-            'unpublish'          => self::BOXOFFICE,
+            'keep'               => self::BOXOFFICE,
+            'allowremoval'       => self::BOXOFFICE,
             // Marking an order paid sends its tickets without money coming in.
             'payment'            => self::PAYMENT,
             'allpayments'        => self::PAYMENT,

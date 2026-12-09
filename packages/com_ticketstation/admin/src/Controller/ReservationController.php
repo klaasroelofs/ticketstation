@@ -672,7 +672,7 @@ class ReservationController extends BaseController
             $payment->sendTickets();
         }
         // Not paid: on request the customer gets a payment link straight away, exactly as
-        // "Resend Payment" in the Box Office sends it (order becomes Pending, cleanup period
+        // "Send payment request" in the Box Office sends it (order becomes Pending, cleanup period
         // starts now). A payment link can't be paid while online payments are off.
         elseif ($sendLink && Shop::paymentsOn())
         {

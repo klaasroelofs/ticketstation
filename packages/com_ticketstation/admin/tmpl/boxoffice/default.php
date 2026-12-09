@@ -56,7 +56,7 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                     'filters'           => array_merge(
                         array_map(function ($name) {
                             return $this->lists[$name];
-                        }, ['events', 'tickets', 'paid', 'method', 'sent', 'scanned', 'discount', 'blocked', 'confirmed']),
+                        }, ['events', 'tickets', 'paid', 'method', 'sent', 'scanned', 'discount', 'blocked', 'keep']),
                         [
                             ListControls::date('filter_datefrom', 'COM_TICKETSTATION_BOXOFFICE_FILTER_DATE_FROM', $this->filters['datefrom']),
                             ListControls::date('filter_dateto', 'COM_TICKETSTATION_BOXOFFICE_FILTER_DATE_TO', $this->filters['dateto']),
@@ -89,13 +89,12 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                             <th scope="col" class="w-8 text-center"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_PAYMENT_STATUS'); ?></th>
                             <th scope="col" class="w-10 d-none d-lg-table-cell text-center"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_TICKETS'); ?></th>
                             <th scope="col" class="w-5 d-none d-lg-table-cell text-center"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_SCANNED'); ?></th>
-                            <th scope="col" class="w-5 d-none d-xl-table-cell text-center"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_MANUAL_CONFIRM'); ?></th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$this->items) { ?>
                         <tr>
-                            <td colspan="9" class="text-center text-muted py-4">
+                            <td colspan="8" class="text-center text-muted py-4">
                                 <?= Text::_($filtered ? 'COM_TICKETSTATION_BOXOFFICE_NO_MATCHES' : 'COM_TICKETSTATION_BOXOFFICE_NO_ORDERS'); ?>
                             </td>
                         </tr>
@@ -168,6 +167,9 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                                 <?php } else { ?>
                                     <span class="badge bg-danger"><?= Text::_('COM_TICKETSTATION_UNPAID_OVERVIEW'); ?></span>
                                 <?php } ?>
+                                <?php if ((int) ($row->keep ?? 0) === 1) { ?>
+                                    <br /><span class="badge bg-primary mt-1" title="<?= Text::_('COM_TICKETSTATION_BOXOFFICE_KEPT_HINT'); ?>"><span class="fa fa-thumbtack" aria-hidden="true"></span> <?= Text::_('COM_TICKETSTATION_BOXOFFICE_KEPT_BADGE'); ?></span>
+                                <?php } ?>
                                 <?php if (($row->refunded ?? 0) > 0) { ?>
                                     <br /><span class="badge bg-info mt-1" title="<?= Price::format((float) $row->refunded, $this->config->valuta); ?>"><?= Text::_(Refund::isFull((float) $row->refunded, (float) $row->orderprice) ? 'COM_TICKETSTATION_REFUND_BADGE_FULL' : 'COM_TICKETSTATION_REFUND_BADGE_PARTIAL'); ?></span>
                                 <?php } ?>
@@ -197,13 +199,6 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                             </td>
                             <td class="small d-none d-lg-table-cell text-center">
                                 <?= $progress((int) $row->scanned_tickets, $tickets, Text::_('COM_TICKETSTATION_BOXOFFICE_SCANNED')); ?>
-                            </td>
-                            <td class="small d-none d-xl-table-cell text-center">
-                                <?php if ($row->published == 1) { ?>
-                                    <span class="badge bg-success"><?= Text::_('COM_TICKETSTATION_YES'); ?></span>
-                                <?php } else { ?>
-                                    <span class="badge bg-danger"><?= Text::_('COM_TICKETSTATION_NO'); ?></span>
-                                <?php } ?>
                             </td>
                         </tr>
                     <?php } ?>

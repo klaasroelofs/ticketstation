@@ -416,6 +416,18 @@ class DashboardData
         $add('COM_TICKETSTATION_CPANEL_ATTENTION_NOT_SENT', $db->loadResult(),
             self::boxofficeLink(1, 2), 'fa-envelope', 'danger');
 
+        // Unpaid or pending orders kept out of the automatic cleanup: they hold their tickets
+        // until someone pays or deletes them.
+        $query = $db->getQuery(true)
+            ->select('COUNT(DISTINCT ordercode)')
+            ->from($db->quoteName('#__ticketstation_orders'))
+            ->where(TestData::condition('test'))
+            ->where($db->quoteName('keep') . ' = 1')
+            ->whereIn($db->quoteName('paid'), [0, 3]);
+        $db->setQuery($query);
+        $add('COM_TICKETSTATION_CPANEL_ATTENTION_KEPT', $db->loadResult(),
+            self::boxofficeLink(0, 0, 1), 'fa-thumbtack', 'secondary');
+
         // Unfinished orders that will not be cleaned up automatically.
         if ($config->remove_unfinished != 1)
         {
@@ -635,10 +647,11 @@ class DashboardData
      *
      * @return  string
      */
-    private static function boxofficeLink(int $paid, int $sent = 0)
+    private static function boxofficeLink(int $paid, int $sent = 0, int $keep = 0)
     {
         return 'index.php?option=com_ticketstation&view=boxoffice&searchbox=&filter_ordering_event=0'
-            . '&filter_ordering_ticket=0&filter_ordering_paid=' . $paid . '&filter_ordering_sent=' . $sent;
+            . '&filter_ordering_ticket=0&filter_ordering_paid=' . $paid . '&filter_ordering_sent=' . $sent
+            . '&filter_ordering_keep=' . $keep;
     }
 
     /**

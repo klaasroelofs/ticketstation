@@ -261,6 +261,7 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_orders` (
   `refund_state` tinyint(1) NOT NULL DEFAULT '0',
   `refund_id` int(11) NOT NULL DEFAULT '0',
   `test` tinyint(1) NOT NULL DEFAULT 0,
+  `keep` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`orderid`),
   KEY `ordercode` (`ordercode`),
   KEY `idx_barcode` (`barcode`),

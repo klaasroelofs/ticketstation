@@ -76,7 +76,7 @@ class HtmlView extends BaseHtmlView
             'method'    => (string) $model->getState('filter.method'),
             'discount'  => (int) $model->getState('filter.discount'),
             'blocked'   => (int) $model->getState('filter.blocked'),
-            'confirmed' => (int) $model->getState('filter.confirmed'),
+            'keep'      => (int) $model->getState('filter.keep'),
             'datefrom'  => (string) $model->getState('filter.datefrom'),
             'dateto'    => (string) $model->getState('filter.dateto'),
         ];
@@ -155,10 +155,10 @@ class HtmlView extends BaseHtmlView
             2 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_BLOCKED_WITHOUT'),
         ], $filters['blocked']);
 
-        $lists['confirmed'] = $select('confirmed', 'COM_TICKETSTATION_BOXOFFICE_FILTER_CONFIRMED', [
-            1 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_CONFIRMED_YES'),
-            2 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_CONFIRMED_NO'),
-        ], $filters['confirmed']);
+        $lists['keep'] = $select('keep', 'COM_TICKETSTATION_BOXOFFICE_FILTER_KEEP', [
+            1 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_KEEP_YES'),
+            2 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_KEEP_NO'),
+        ], $filters['keep']);
 
         $this->ordering  = (string) $model->getState('list.ordering');
         $this->direction = (string) $model->getState('list.direction');
@@ -213,9 +213,22 @@ class HtmlView extends BaseHtmlView
         /** @var Toolbar $childBar */
         $childBar = $dropdown->getChildToolbar();
 
-        $childBar->divider(Text::_('COM_TICKETSTATION_BOXOFFICE_PAYMENT'));
-
+        // Payment, in the order it usually goes: ask for the money, or register money received
+        // outside the website. A payment request can't be paid while online payments are off.
         $payment = AclGate::can('ticketstation.payment');
+        $request = Shop::paymentsOn();
+
+        if ($payment || $request)
+        {
+            $childBar->divider(Text::_('COM_TICKETSTATION_BOXOFFICE_PAYMENT'));
+        }
+
+        if ($request)
+        {
+            $childBar->standardButton('resendpayment', 'COM_TICKETSTATION_RESEND_PAYMENT', 'boxoffice.resendpayment')
+                ->icon('fa fa-share')
+                ->listCheck(true);
+        }
 
         if ($payment)
         {
@@ -228,24 +241,25 @@ class HtmlView extends BaseHtmlView
                 ->listCheck(true);
         }
 
-        // A payment request can't be paid while online payments are off.
-        if (Shop::paymentsOn())
-        {
-            $childBar->standardButton('resendpayment', 'COM_TICKETSTATION_RESEND_PAYMENT', 'boxoffice.resendpayment')
-                ->icon('fa fa-share')
-                ->listCheck(true);
-        }
-
         $childBar->divider(Text::_('COM_TICKETSTATION_BOXOFFICE_TICKETS'));
 
         $childBar->standardButton('sendingticket', 'COM_TICKETSTATION_BOXOFFICE_SEND_TICKETS', 'boxoffice.sendingticket')
-            ->icon('fa fa-paper-plane')
+            ->icon('fa fa-envelope')
+            ->listCheck(true);
+
+        // The order itself: whether the automatic cleanup may remove it, and deleting it.
+        $childBar->divider(Text::_('COM_TICKETSTATION_BOXOFFICE_ORDER_GROUP'));
+
+        $childBar->standardButton('keep', 'COM_TICKETSTATION_BOXOFFICE_KEEP', 'boxoffice.keep')
+            ->icon('fa fa-thumbtack')
+            ->listCheck(true);
+
+        $childBar->standardButton('allowremoval', 'COM_TICKETSTATION_BOXOFFICE_ALLOW_REMOVAL', 'boxoffice.allowremoval')
+            ->icon('fa fa-broom')
             ->listCheck(true);
 
         if (AclGate::can('ticketstation.order.delete'))
         {
-            $childBar->divider();
-
             $childBar->delete('boxoffice.remove')
                 ->message('JGLOBAL_CONFIRM_DELETE')
                 ->listCheck(true);
@@ -321,6 +335,7 @@ class HtmlView extends BaseHtmlView
             'ordercode'  => $ordercode,
             'refundable' => $refunded < $paidAmount - 0.004,
             'paid'     => (int) ($items->paid ?? 0),
+            'keep'     => (int) ($items->keep ?? 0),
             'tickets'  => count($data),
             'created'  => count(array_filter($data, static fn ($row) => (int) $row->pdfcreated === 1)),
             'sent'     => count(array_filter($data, static fn ($row) => (int) $row->pdfsent === 1)),
@@ -514,18 +529,19 @@ class HtmlView extends BaseHtmlView
 
             $childBar = $dropdown->getChildToolbar();
 
+            // As in the list: ask for the money first, then register money received yourself.
+            if ($request)
+            {
+                $childBar->standardButton('sendpaymentrequest', 'COM_TICKETSTATION_RESEND_PAYMENT', 'sendpaymentrequest')
+                    ->icon('fa fa-share');
+            }
+
             if ($payment && $status->paid !== 1)
             {
                 $childBar->standardButton('completeorder', 'COM_TICKETSTATION_TOOLBAR_FULL_PROCESS', 'completeorder')
                     ->icon('fa fa-cube');
                 $childBar->standardButton('payment', 'COM_TICKETSTATION_BOXOFFICE_MARK_PAID', 'payment')
                     ->icon('fa fa-thumbs-up');
-            }
-
-            if ($request)
-            {
-                $childBar->standardButton('sendpaymentrequest', 'COM_TICKETSTATION_RESEND_PAYMENT', 'sendpaymentrequest')
-                    ->icon('fa fa-share');
             }
 
             if ($payment && $status->paid !== 0)
@@ -536,13 +552,14 @@ class HtmlView extends BaseHtmlView
 
             if ($payment && $status->paid === 1 && $status->refundable)
             {
+                $childBar->divider();
                 $childBar->linkButton('refundform', 'COM_TICKETSTATION_REFUND_BUTTON')
                     ->url('index.php?option=com_ticketstation&controller=boxoffice&task=refundform&cid=' . (int) $status->ordercode)
                     ->icon('fa fa-reply');
             }
         }
 
-        // Tickets
+        // Tickets: what is used most first; making the files again is the exception.
         $dropdown = $toolbar->dropdownButton('tickets-group')
             ->text('COM_TICKETSTATION_BOXOFFICE_TICKETS')
             ->toggleSplit(false)
@@ -553,10 +570,19 @@ class HtmlView extends BaseHtmlView
 
         if ($status->pdf)
         {
+            // Two mails: the one sent after payment (with the invoice when that is on), or the
+            // separate "resending" mail. The first is only for a paid order, as in the list.
+            if ($status->paid === 1)
+            {
+                $childBar->standardButton('sendingticket', 'COM_TICKETSTATION_BOXOFFICE_SEND_TICKETS', 'sendingticket')
+                    ->icon('fa fa-envelope');
+            }
+
             $childBar->standardButton('sendticketcopy', 'COM_TICKETSTATION_TOOLBAR_RESEND_TICKETS', 'sendticketcopy')
                 ->icon('fa fa-paper-plane');
             $childBar->standardButton('downloadtickets', 'COM_TICKETSTATION_TOOLBAR_DOWNLOAD_TICKETS', 'downloadtickets')
                 ->icon('fa fa-download');
+            $childBar->divider();
         }
 
         // The tickets keep their QR codes, so this is safe for tickets already sent.
@@ -564,6 +590,19 @@ class HtmlView extends BaseHtmlView
             ->icon('fa fa-file-pdf');
 
         ToolbarHelper::custom('sendinvoice', 'file-alt', '', Text::_('COM_TICKETSTATION_TOOLBAR_SEND_INVOICE'), false, false);
+
+        // The order itself: only useful while it is unpaid or pending, the orders the cleanup removes.
+        if ($status->keep === 1)
+        {
+            $toolbar->standardButton('allowremoval', 'COM_TICKETSTATION_BOXOFFICE_ALLOW_REMOVAL', 'allowremoval')
+                ->icon('fa fa-broom');
+        }
+        elseif (in_array($status->paid, [0, 3], true))
+        {
+            $toolbar->standardButton('keep', 'COM_TICKETSTATION_BOXOFFICE_KEEP', 'keep')
+                ->icon('fa fa-thumbtack');
+        }
+
         ToolBarHelper::cancel('cancel', 'JTOOLBAR_CLOSE');
         Docs::toolbarButton('boxoffice-order');
     }
