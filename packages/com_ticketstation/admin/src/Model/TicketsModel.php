@@ -35,9 +35,17 @@ class TicketsModel extends ListModel
         $app    	= Factory::getApplication();
 
         $this->populateListState('tickets', [
-            'event' => ['filter_ordering_t', 0, 'int'],
-            'state' => ['filter_state', 3, 'int'],
-            'venue' => ['filter_ordering_venue', 0, 'int'],
+            'search' => ['searchbox', '', 'string'],
+            'event'  => ['filter_event', 0, 'int'],
+            'state'  => ['filter_state', '', 'string'],
+            'venue'  => ['filter_venue', 0, 'int'],
+        ], [
+            'startdate'   => 'a.startdate',
+            'ticketname'  => 'a.ticketname',
+            'eventname'   => 'b.eventname',
+            'venue'       => 'v.venue',
+            'ticketprice' => 'a.ticketprice',
+            'default'     => 'startdate DESC',
         ]);
 
         $array = $app->getInput()->get('cid', array(0), 'array');
@@ -66,8 +74,9 @@ class TicketsModel extends ListModel
         $app    	= Factory::getApplication();
 
         $eventid 		  = (int) $this->getState('filter.event');
-        $filter_state	  = (int) $this->getState('filter.state');
+        $filter_state	  = (string) $this->getState('filter.state');
         $filter_venue	  = (int) $this->getState('filter.venue');
+        $search           = (string) $this->getState('filter.search');
 
         $query = $db->getQuery(true);
 
@@ -76,17 +85,11 @@ class TicketsModel extends ListModel
         $query->join('LEFT', $db->quoteName('#__ticketstation_events', 'b') . ' ON (' . $db->quoteName('a.eventid') . ' = ' . $db->quoteName('b.eventid').')');
         $query->join('LEFT', $db->quoteName('#__ticketstation_venues', 'v') . ' ON (' . $db->quoteName('a.venue') . ' = ' . $db->quoteName('v.id').')');
 
-        if($parent == true && $filter_state == 3)
+        // The filters and search select the top-level tickets; the child tickets of the ones
+        // shown are listed under them as they are.
+        if ($parent && ($filter_state === '0' || $filter_state === '1'))
         {
-            $query->where($db->quoteName('a.published') . ' >= 0');
-        }
-        else if($parent == true && $filter_state == 0)
-        {
-            $query->where($db->quoteName('a.published') . ' = 0');
-        }
-        else if($parent == true && $filter_state == 1)
-        {
-            $query->where($db->quoteName('a.published') . ' = 1');
+            $query->where($db->quoteName('a.published') . ' = ' . (int) $filter_state);
         }
         else
         {
@@ -102,13 +105,26 @@ class TicketsModel extends ListModel
             $query->where($db->quoteName('a.venue') . ' >= 0');
         }
 
+        if ($parent && $search !== '')
+        {
+            $like = '%' . $search . '%';
+            $query->where('(' . $db->quoteName('a.ticketname') . ' LIKE :name OR ' . $db->quoteName('a.ticketcode') . ' LIKE :code OR '
+                    . $db->quoteName('b.eventname') . ' LIKE :event)')
+                ->bind(':name', $like)
+                ->bind(':code', $like)
+                ->bind(':event', $like);
+        }
+
         if($parent)
         {
             $query->where($db->quoteName('a.parent') . ' = 0');
+            $query->order($this->getSortClause());
         }
         else{
             $query->where($db->quoteName('a.parent') . ' != 0');
         }
+
+        $query->order($db->quoteName('a.ticketid') . ' ASC');
 
         if($eventid == 0)
         {

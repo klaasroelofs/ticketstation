@@ -14,6 +14,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -60,6 +61,20 @@ for ($i = 0; $i < count($this->unfinished); $i++)
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
+
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_EVENTS_SEARCH_DESC',
+                    'filters'           => [$this->lists['state'], $this->lists['period']],
+                    'active'            => ListControls::anyOn([$this->filters['state'], $this->filters['period']]),
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
+
+                <?php if (!$this->items && ($this->filters['search'] !== '' || ListControls::anyOn([$this->filters['state'], $this->filters['period']]))) { ?>
+                    <div class="alert alert-info"><?= Text::_('JGLOBAL_NO_MATCHING_RESULTS'); ?></div>
+                <?php } ?>
+
                 <table class="table itemList">
                     <thead>
                         <tr>
@@ -67,8 +82,8 @@ for ($i = 0; $i < count($this->unfinished); $i++)
                                 <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
                             </td>
                             <th scope="col" class="w-1 text-center"><?php echo Text::_( 'COM_TICKETSTATION_PUBLISHING_STATE' ); ?></th>
-                            <th scope="col" class="w-15"><?php echo Text::_( 'COM_TICKETSTATION_EVENTNAME' ); ?></th>
-                            <th scope="col" class="w-10"><?php echo Text::_( 'COM_TICKETSTATION_EVENTDATE' ); ?></th>
+                            <th scope="col" class="w-15"><?= ListControls::sort('COM_TICKETSTATION_EVENTNAME', 'eventname', $this->ordering, $this->direction); ?></th>
+                            <th scope="col" class="w-10"><?= ListControls::sort('COM_TICKETSTATION_EVENTDATE', 'eventdate', $this->ordering, $this->direction, 'desc'); ?></th>
                             <th scope="col" class="w-1 d-none d-md-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_EVENT_AUTO_PUBLISH_TICKETS' ); ?></th>
                             <th scope="col" class="w-6 d-none d-md-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_EVENT_AUTO_DATE_PUBLISH' ); ?></th>
                             <th scope="col" class="w-6 d-none d-md-table-cell text-center"><?php echo Text::_( 'COM_TICKETSTATION_EVENT_AUTO_DATE_UNPUBLISH' ); ?></th>
@@ -169,6 +184,8 @@ for ($i = 0; $i < count($this->unfinished); $i++)
                         </tr>
                     <?php } ?>
                 </table>
+
+                <?= $this->pagination->getListFooter(); ?>
             </div>
         </div>
     </div>

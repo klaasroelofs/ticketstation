@@ -153,6 +153,11 @@ class BoxofficeModel extends ListModel
             'confirmed' => ['filter_ordering_confirmed', 0, 'int'],
             'datefrom'  => ['filter_datefrom', '', 'string'],
             'dateto'    => ['filter_dateto', '', 'string'],
+        ], [
+            // The keys only: live and removed orders are merged and sorted in getList().
+            'orderdate' => 'orderdate',
+            'ordercode' => 'ordercode',
+            'default'   => 'orderdate DESC',
         ]);
 
         $array    = $app->getInput()->get('cid', [0], 'array');
@@ -290,9 +295,20 @@ class BoxofficeModel extends ListModel
         $start = $this->getPageStart();
         $limit = (int) $this->getState('limit');
 
-        $query = $this->getKeyQuery()
-            ->order('MIN(' . $db->quoteName('a.orderdate') . ') DESC')
-            ->order($db->quoteName('a.ordercode') . ' DESC');
+        // The chosen order: by date (orders of the same moment by order number) or by order
+        // number. Order numbers are compared by length first, so 999 comes before 1000.
+        $byCode    = $this->getState('list.ordering') === 'ordercode';
+        $direction = $this->getState('list.direction') === 'ASC' ? 'ASC' : 'DESC';
+
+        $query = $this->getKeyQuery();
+
+        if (!$byCode)
+        {
+            $query->order('MIN(' . $db->quoteName('a.orderdate') . ') ' . $direction);
+        }
+
+        $query->order('LENGTH(' . $db->quoteName('a.ordercode') . ') ' . $direction)
+            ->order($db->quoteName('a.ordercode') . ' ' . $direction);
 
         $db->setQuery($query, 0, $limit > 0 ? $start + $limit : 0);
 
@@ -308,8 +324,14 @@ class BoxofficeModel extends ListModel
             $keys[] = ['ordercode' => (string) $ghost->ordercode, 'orderdate' => (string) $ghost->orderdate, 'ghost' => $ghost];
         }
 
-        usort($keys, static function ($a, $b) {
-            return [$b['orderdate'], $b['ordercode']] <=> [$a['orderdate'], $a['ordercode']];
+        $sortKey = static function (array $key) use ($byCode) {
+            $code = [strlen($key['ordercode']), $key['ordercode']];
+
+            return $byCode ? $code : array_merge([$key['orderdate']], $code);
+        };
+
+        usort($keys, static function ($a, $b) use ($sortKey, $direction) {
+            return $direction === 'ASC' ? $sortKey($a) <=> $sortKey($b) : $sortKey($b) <=> $sortKey($a);
         });
 
         $keys = array_slice($keys, $start, $limit > 0 ? $limit : null);

@@ -13,6 +13,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Price;
 
@@ -23,14 +24,10 @@ $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_BOXOFFICE_TITLE') . ' - ' . $app->get('sitename'));
 $wa = $document->getWebAssetManager();
 $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components/com_ticketstation/assets/css/ticketstation.css');
-$wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administrator/atum/css/system/searchtools/searchtools.css');
 
 // The filters behind the Filter Options button (everything but the search), and whether any is on.
 $filtersOn = array_filter(array_diff_key($this->filters, ['search' => true]));
 $filtered  = $this->filters['search'] !== '' || $filtersOn;
-
-// Joomla's script for the Filter Options button, the active filters and Clear.
-HTMLHelper::_('searchtools.form', '#adminForm', ['searchFieldSelector' => '#searchbox']);
 
 // A count of the tickets of an order as a small badge: "2/4", coloured by how far along it is.
 $progress = function (int $done, int $total, string $title, string $complete = 'bg-success') {
@@ -52,61 +49,23 @@ $progress = function (int $done, int $total, string $title, string $complete = '
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
 
-                <div class="js-stools" role="search">
-                    <div class="js-stools-container-bar">
-                        <div class="btn-toolbar">
-
-                            <div class="filter-search-bar btn-group">
-                                <div class="input-group">
-                                    <input type="text" name="searchbox" id="searchbox" value="<?= $this->escape($this->filters['search']); ?>" class="form-control" aria-describedby="filter_search-desc" placeholder="<?= Text::_('COM_TICKETSTATION_SEARCH'); ?>" inputmode="search" autocomplete="off" onfocus="this.select();">
-                                    <div role="tooltip" id="filter_search-desc" class="filter-search-bar__description">
-                                        <?= Text::_('COM_TICKETSTATION_BOXOFFICE_SEARCH_DESC'); ?>
-                                    </div>
-                                    <span class="filter-search-bar__label visually-hidden">
-                                        <label id="filter_search-lbl" for="searchbox"><?= Text::_('JSEARCH_FILTER'); ?></label>
-                                    </span>
-                                    <button type="submit" class="filter-search-bar__button btn btn-primary" aria-label="<?= Text::_('JSEARCH_FILTER_SUBMIT'); ?>">
-                                        <span class="filter-search-bar__button-icon icon-search" aria-hidden="true"></span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="filter-search-actions btn-group">
-                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-filter">
-                                    <?= Text::_('JFILTER_OPTIONS'); ?>
-                                    <span class="icon-angle-down" aria-hidden="true"></span>
-                                </button>
-                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-clear">
-                                    <?= Text::_('JSEARCH_FILTER_CLEAR'); ?>
-                                </button>
-                            </div>
-
-                            <div class="ordering-select">
-                                <div class="js-stools-field-list"><?= $this->lists['limit']; ?></div>
-                            </div>
-
-                        </div>
-                    </div>
-
-                    <!-- The filters, behind the Filter Options button; open while one of them is on. -->
-                    <div class="js-stools-container-filters clearfix<?= $filtersOn ? ' js-stools-container-filters-visible' : ''; ?>">
-                        <?php foreach (['events', 'tickets', 'paid','method', 'sent', 'scanned', 'discount', 'blocked', 'confirmed'] as $name) { ?>
-                            <div class="js-stools-field-filter"><?= $this->lists[$name]; ?></div>
-                        <?php } ?>
-                        <div class="js-stools-field-filter">
-                            <div class="input-group">
-                                <label class="input-group-text" for="filter_datefrom"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_DATE_FROM'); ?></label>
-                                <input type="date" name="filter_datefrom" id="filter_datefrom" value="<?= $this->escape($this->filters['datefrom']); ?>" class="form-control js-select-submit-on-change">
-                            </div>
-                        </div>
-                        <div class="js-stools-field-filter">
-                            <div class="input-group">
-                                <label class="input-group-text" for="filter_dateto"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_DATE_TO'); ?></label>
-                                <input type="date" name="filter_dateto" id="filter_dateto" value="<?= $this->escape($this->filters['dateto']); ?>" class="form-control js-select-submit-on-change">
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_BOXOFFICE_SEARCH_DESC',
+                    'placeholder'       => 'COM_TICKETSTATION_SEARCH',
+                    'filters'           => array_merge(
+                        array_map(function ($name) {
+                            return $this->lists[$name];
+                        }, ['events', 'tickets', 'paid', 'method', 'sent', 'scanned', 'discount', 'blocked', 'confirmed']),
+                        [
+                            ListControls::date('filter_datefrom', 'COM_TICKETSTATION_BOXOFFICE_FILTER_DATE_FROM', $this->filters['datefrom']),
+                            ListControls::date('filter_dateto', 'COM_TICKETSTATION_BOXOFFICE_FILTER_DATE_TO', $this->filters['dateto']),
+                        ]
+                    ),
+                    'active'            => (bool) $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
 
                 <?php if ($this->summary->orders > 0) { ?>
                     <p class="text-muted small mb-2" aria-live="polite">
@@ -123,7 +82,7 @@ $progress = function (int $done, int $total, string $title, string $complete = '
                             <td class="w-1 text-center">
                                 <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
                             </td>
-                            <th scope="col" class="w-15"><?= Text::_('COM_TICKETSTATION_ORDER'); ?></th>
+                            <th scope="col" class="w-15"><?= ListControls::sort('COM_TICKETSTATION_ORDER', 'ordercode', $this->ordering, $this->direction, 'desc'); ?></th>
                             <th scope="col"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_EVENT_TICKET_NAME'); ?></th>
                             <th scope="col" class="w-5 d-none d-md-table-cell text-center"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_TOTAL_TICKETS_2'); ?></th>
                             <th scope="col" class="w-8 d-none d-md-table-cell text-end"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_TOTAL_REGULAR_PRICE'); ?></th>

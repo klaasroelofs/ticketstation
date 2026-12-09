@@ -16,6 +16,7 @@ use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 
 // No direct access to this file
@@ -25,7 +26,6 @@ $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_TICKETS_TITLE') . ' - ' . $app->get('sitename'));
 $wa = $document->getWebAssetManager();
 $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketstation\assets\css\ticketstation.css');
-$wa->registerAndUseStyle('searchtools', Uri::root() . 'media/templates/administrator/atum/css/system/searchtools/searchtools.css');
 
 ## Tickets left / capacity as a coloured badge (see Availability).
 $availabilityBadge = function (object $availability) {
@@ -44,36 +44,19 @@ $availabilityBadge = function (object $availability) {
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
                 <?= \Ticketstation\Component\Ticketstation\Administrator\Helper\TestData::banner() ?>
-                <div class="js-stools" role="search">
-                    <div class="js-stools-container-bar">
-                        <div class="btn-toolbar">
+                <?php $filtersOn = ListControls::anyOn([$this->filters['state'], $this->filters['event'], $this->filters['venue']]); ?>
+                <?= ListControls::bar([
+                    'search'            => $this->filters['search'],
+                    'searchDescription' => 'COM_TICKETSTATION_TICKETS_SEARCH_DESC',
+                    'filters'           => [$this->lists['state'], $this->lists['event'], $this->lists['venue']],
+                    'active'            => $filtersOn,
+                    'ordering'          => $this->lists['ordering'],
+                    'limit'             => $this->lists['limit'],
+                ]); ?>
 
-                            <div class="ordering-select">
-                                <div class="js-stools-field-list">
-                                    <span class="visually-hidden">
-                                    </span>
-                                    <?= $this->lists['filter_state']; ?>
-                                </div>
-                                <div class="js-stools-field-list">
-                                    <span class="visually-hidden">
-                                    </span>
-                                    <?= $this->lists['eventid']; ?>
-                                </div>
-                                <div class="js-stools-field-list">
-                                    <span class="visually-hidden">
-                                    </span>
-                                    <?= $this->lists['venue']; ?>
-                                </div>
-                            </div>
-                            <div class="filter-search-actions btn-group">
-                                <button type="button" class="filter-search-actions__button btn btn-primary js-stools-btn-clear" onclick="document.getElementById('filter_state').value='3';document.getElementById('filter_ordering_t').value='0';document.getElementById('filter_ordering_venue').value='0';this.form.submit();">
-                                    <?= Text::_('JSEARCH_FILTER_CLEAR'); ?>
-                                </button>
-                            </div>
-
-                        </div>
-                    </div>
-                </div>
+                <?php if (!$this->items && ($this->filters['search'] !== '' || $filtersOn)) { ?>
+                    <div class="alert alert-info"><?= Text::_('JGLOBAL_NO_MATCHING_RESULTS'); ?></div>
+                <?php } ?>
                 <table class="table itemList">
                     <thead>
                         <tr>
@@ -81,11 +64,11 @@ $availabilityBadge = function (object $availability) {
                                 <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
                             </td>
                             <th scope="col" class="w-1 text-center"><?= Text::_( 'COM_TICKETSTATION_PUBLISHING_STATE' ); ?></th>
-                            <th scope="col" class="w-15"><?= Text::_( 'COM_TICKETSTATION_TICKETNAME' ); ?></th>
-                            <th scope="col" class="w-10 d-none d-md-table-cell"><?= Text::_( 'COM_TICKETSTATION_DATE' ); ?></th>
+                            <th scope="col" class="w-15"><?= ListControls::sort('COM_TICKETSTATION_TICKETNAME', 'ticketname', $this->ordering, $this->direction); ?></th>
+                            <th scope="col" class="w-10 d-none d-md-table-cell"><?= ListControls::sort('COM_TICKETSTATION_DATE', 'startdate', $this->ordering, $this->direction, 'desc'); ?></th>
                             <th scope="col" class="w-6 d-none d-lg-table-cell"><?= Text::_( 'COM_TICKETSTATION_START_EVENT' ); ?></th>
-                            <th scope="col" class="w-10 d-none d-lg-table-cell"><?= Text::_( 'COM_TICKETSTATION_VENUE' ); ?></th>
-                            <th scope="col" class="w-10 d-none d-lg-table-cell text-center"><?= Text::_( 'COM_TICKETSTATION_PRICE' ); ?></th>
+                            <th scope="col" class="w-10 d-none d-lg-table-cell"><?= ListControls::sort('COM_TICKETSTATION_VENUE', 'venue', $this->ordering, $this->direction); ?></th>
+                            <th scope="col" class="w-10 d-none d-lg-table-cell text-center"><?= ListControls::sort('COM_TICKETSTATION_PRICE', 'ticketprice', $this->ordering, $this->direction, 'desc'); ?></th>
                             <th scope="col" class="w-1 d-none d-lg-table-cell text-center"></th>
                             <th scope="col" class="w-1 text-center"><?= Text::_( 'COM_TICKETSTATION_AVAILABLE' ); ?></th>
                             <th scope="col" class="w-1 d-none d-lg-table-cell text-center"><?= Text::_( 'COM_TICKETSTATION_SALESSTOP' ); ?></th>
@@ -229,8 +212,6 @@ $availabilityBadge = function (object $availability) {
     <input name="controller" type="hidden" value="tickets"/>
     <input name="task" type="hidden" value=""/>
     <input name="boxchecked" type="hidden" value="0"/>
-    <input type="hidden" name="filter_order" value="ordering" />
-    <input type="hidden" name="filter_order_Dir" value="<?= $this->lists['order_Dir']; ?>" />
     <?= HTMLHelper::_( 'form.token' ); ?>
 
 </form>

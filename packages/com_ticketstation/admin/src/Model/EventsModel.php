@@ -15,6 +15,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Pagination\Pagination;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
@@ -38,10 +39,56 @@ class EventsModel extends ListModel
 
         $app    	= Factory::getApplication();
 
-        $this->populateListState('events');
+        $this->populateListState('events', [
+            'search' => ['searchbox', '', 'string'],
+            'state'  => ['filter_state', '', 'string'],
+            'period' => ['filter_period', '', 'cmd'],
+        ], [
+            'eventname' => 'eventname',
+            'eventdate' => 'eventdate',
+            'eventid'   => 'eventid',
+            'default'   => 'eventdate DESC',
+        ]);
 
         $array = $app->getInput()->get('cid', array(0), 'array');
         $this->id = (int)$array[0];
+    }
+
+    /**
+     * The events matching the search and filters, without columns or order.
+     *
+     * @return  \Joomla\Database\DatabaseQuery
+     */
+    private function getFilteredQuery()
+    {
+        $db     = Factory::getContainer()->get('DatabaseDriver');
+        $query  = $db->getQuery(true)->from($db->quoteName('#__ticketstation_events'));
+        $search = (string) $this->getState('filter.search');
+        $state  = (string) $this->getState('filter.state');
+        $period = (string) $this->getState('filter.period');
+
+        if ($search !== '')
+        {
+            $like = '%' . $search . '%';
+            $query->where('(' . $db->quoteName('eventname') . ' LIKE :name OR ' . $db->quoteName('eventcode') . ' LIKE :code)')
+                ->bind(':name', $like)
+                ->bind(':code', $like);
+        }
+
+        if ($state === '0' || $state === '1')
+        {
+            $query->where($db->quoteName('published') . ' = ' . (int) $state);
+        }
+
+        // Event dates are stored in site-local time; an event of today still counts as upcoming.
+        if ($period === 'upcoming' || $period === 'past')
+        {
+            $today = Date::localNow('Y-m-d 00:00:00');
+            $query->where($db->quoteName('eventdate') . ($period === 'upcoming' ? ' >= ' : ' < ') . ':today')
+                ->bind(':today', $today);
+        }
+
+        return $query;
     }
 
     function getPagination()
@@ -58,12 +105,9 @@ class EventsModel extends ListModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
+        $db->setQuery($this->getFilteredQuery()->select('COUNT(*)'));
 
-        $query->select('*');
-        $query->from($db->quoteName('#__ticketstation_events'));
-
-        $this->_total = $this->_getListCount($query, $this->getState('limitstart'), $this->getState('limit'));
+        $this->_total = (int) $db->loadResult();
 
         return $this->_total;
     }
@@ -72,10 +116,11 @@ class EventsModel extends ListModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        $query = $db->getQuery(true);
-
-        $query->select('*');
-        $query->from($db->quoteName('#__ticketstation_events'));
+        // The chosen order, events of the same date or name newest first.
+        $query = $this->getFilteredQuery()
+            ->select('*')
+            ->order($this->getSortClause())
+            ->order($db->quoteName('eventid') . ' DESC');
 
         $db->setQuery($query, $this->getState('limitstart'), $this->getState('limit' ));
         $this->data = $db->loadObjectList();

@@ -47,6 +47,15 @@ $gotchas = function (string $prefix, int $count) {
             </div>
         </details>
 
+        <details id="docs-events-lists" class="mb-3 border rounded p-3">
+            <summary class="h5 mb-0"><span class="fa fa-filter me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_EVENTS_DOCS_LISTS_TITLE') ?></summary>
+            <div class="mt-3">
+                <p><?= Text::_('COM_TICKETSTATION_EVENTS_DOCS_LISTS_EVENTS') ?></p>
+                <p><?= Text::_('COM_TICKETSTATION_EVENTS_DOCS_LISTS_TICKETS') ?></p>
+                <p><?= Text::_('COM_TICKETSTATION_EVENTS_DOCS_LISTS_COMMON') ?></p>
+            </div>
+        </details>
+
         <details id="docs-events-parentchild" class="border rounded p-3">
             <summary class="h5 mb-0"><span class="fa fa-sitemap me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_EVENTS_DOCS_PARENTCHILD_TITLE') ?></summary>
             <div class="mt-3">

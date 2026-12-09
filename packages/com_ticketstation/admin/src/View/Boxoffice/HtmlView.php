@@ -31,6 +31,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ticketcreator;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 /**
  * Ticketstation Boxoffice Admin View
@@ -80,20 +81,9 @@ class HtmlView extends BaseHtmlView
             'dateto'    => (string) $model->getState('filter.dateto'),
         ];
 
-        // A filter select: its first option is the "all" choice and has the empty value, as in
-        // Joomla's own lists, so the Filter Options script can tell which filters are active.
-        // The list is submitted as soon as a filter changes.
+        // The filter selects post filter_ordering_<name> (see BoxofficeModel).
         $select = static function (string $name, string $label, array $choices, $selected): string {
-            $options = [HTMLHelper::_('select.option', '', Text::_($label))];
-
-            foreach ($choices as $value => $text)
-            {
-                $options[] = HTMLHelper::_('select.option', (string) $value, $text);
-            }
-
-            return HTMLHelper::_('select.genericlist', $options, 'filter_ordering_' . $name,
-                'class="form-select js-select-submit-on-change" aria-label="' . Text::_($label) . '"',
-                'value', 'text', $selected ? (string) $selected : '');
+            return ListControls::filter('filter_ordering_' . $name, $label, $choices, $selected);
         };
 
         // The events, the most recent first, with their date so events with the same name
@@ -170,24 +160,15 @@ class HtmlView extends BaseHtmlView
             2 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_CONFIRMED_NO'),
         ], $filters['confirmed']);
 
-        // The number of orders per page: Joomla's own choices (as in Articles), plus the current
-        // value when the site's default is another one. It is the setting for all lists (see ListState).
-        $limit  = (int) $model->getState('limit');
-        $limits = array_unique(array_merge([5, 10, 15, 20, 25, 30, 50, 100, 200, 500], $limit > 0 ? [$limit] : []));
-        sort($limits);
+        $this->ordering  = (string) $model->getState('list.ordering');
+        $this->direction = (string) $model->getState('list.direction');
 
-        $options = [];
+        $lists['ordering'] = ListControls::ordering([
+            'orderdate' => 'COM_TICKETSTATION_ORDERDATE',
+            'ordercode' => 'COM_TICKETSTATION_ORDERCODE',
+        ], $this->ordering, $this->direction);
 
-        foreach ($limits as $value)
-        {
-            $options[] = HTMLHelper::_('select.option', (string) $value, (string) $value);
-        }
-
-        $options[] = HTMLHelper::_('select.option', '0', Text::_('JALL'));
-
-        $lists['limit'] = HTMLHelper::_('select.genericlist', $options, 'limit',
-            'class="form-select js-select-submit-on-change" aria-label="' . Text::_('JGLOBAL_LIST_LIMIT') . '" title="' . Text::_('JGLOBAL_LIST_LIMIT') . '"',
-            'value', 'text', (string) $limit);
+        $lists['limit'] = ListControls::limit((int) $model->getState('limit'));
 
         // Refunds a colleague made in the Mollie Dashboard, before the webhook reports them.
         Refund::pollProviders();

@@ -18,7 +18,9 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 /**
  * Ticketstation Tickets Admin View
@@ -92,59 +94,60 @@ class HtmlView extends BaseHtmlView
         ToolbarHelper::custom('controlpanel', 'icon-home', '', 'COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT', false);
         Docs::toolbarButton('events');
 
-        $app = Factory::getApplication();
-        $db = Factory::getContainer()->get('DatabaseDriver');
-
-        $filter_order     = (int) $this->getModel()->getState('filter.event');
-        $filter_order_Dir = $app->getUserStateFromRequest( 'filter_order_Dir', 'filter_order_Dir', 'asc', 'word' );
-        $filter_state	  = (int) $this->getModel()->getState('filter.state');
-        $filter_venue	  = (int) $this->getModel()->getState('filter.venue');
-
-        ## table ordering
-        $lists['order_Dir']  = $filter_order_Dir;
-        $lists['order']      = $filter_order;
-
-        $query = $db->getQuery(true);
-
-        $query->select( array('eventid', 'eventname AS name') );
-        $query->from($db->quoteName('#__ticketstation_events'));
-        $query->order('eventname ASC');
-
-        $db->setQuery($query);
-
-        $eventlist[]	  = HTMLHelper::_('select.option',  '0', Text::_( 'COM_TICKETSTATION_SELECTLIST_EVENT' ),
-            'eventid', 'name' );
-
-        $eventlist	      = array_merge( $eventlist, $db->loadObjectList() );
-        $lists['eventid'] = HTMLHelper::_('select.genericlist',  $eventlist, 'filter_ordering_t', 'class="form-select js-select-submit-on-change active"  
-						onchange="this.form.submit();"', 'eventid', 'name', intval($filter_order) );
-
-        $query = $db->getQuery(true);
-
-        $query->select( array('id', 'venue AS name') );
-        $query->from($db->quoteName('#__ticketstation_venues'));
-
-        $db->setQuery($query);
-
-        $venuelist[]	  = HTMLHelper::_('select.option',  '0', Text::_( 'COM_TICKETSTATION_SELECTLIST_VENUE' ), 'id', 'name' );
-        $venuelist	      = array_merge( $venuelist, $db->loadObjectList() );
-        $lists['venue'] = HTMLHelper::_('select.genericlist',  $venuelist, 'filter_ordering_venue', 'class="form-select js-select-submit-on-change active"  
-						onchange="this.form.submit();"',
-            'id', 'name', intval($filter_venue) );
-
-        $state = array(
-            '0' => array('value' => '3', 'text' => Text::_( 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE' )),
-            '1' => array('value' => '0', 'text' => Text::_( 'COM_TICKETSTATION_UNPUBLSIHED' )),
-            '2' => array('value' => '1', 'text' => Text::_( 'COM_TICKETSTATION_PUBLISHED' )),
-        );
-
-        $lists['filter_state'] = HTMLHelper::_('select.genericList', $state, 'filter_state', 'class="form-select js-select-submit-on-change active"  
-						onchange="this.form.submit();"',
-            'value', 'text', $filter_state );
-
+        $db    = Factory::getContainer()->get('DatabaseDriver');
         $model = $this->getModel();
 
-        $items      = $model->getList();
+        $this->filters = [
+            'search' => (string) $model->getState('filter.search'),
+            'event'  => (int) $model->getState('filter.event'),
+            'state'  => (string) $model->getState('filter.state'),
+            'venue'  => (int) $model->getState('filter.venue'),
+        ];
+
+        $this->ordering  = (string) $model->getState('list.ordering');
+        $this->direction = (string) $model->getState('list.direction');
+
+        // The events, the most recent first, with their date so events with the same name (a
+        // series) can be told apart.
+        $config = $model->getConfig();
+
+        $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName(['eventid', 'eventname', 'eventdate']))
+            ->from($db->quoteName('#__ticketstation_events'))
+            ->order($db->quoteName('eventdate') . ' DESC'));
+
+        $events = [];
+
+        foreach ($db->loadObjectList() as $event)
+        {
+            $events[$event->eventid] = $event->eventname . ' (' . Date::display($event->eventdate, $config->dateformat) . ')';
+        }
+
+        $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName(['id', 'venue']))
+            ->from($db->quoteName('#__ticketstation_venues'))
+            ->order($db->quoteName('venue') . ' ASC'));
+
+        $venues = array_column($db->loadObjectList(), 'venue', 'id');
+
+        $lists = [
+            'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
+                1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
+                0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
+            ], $this->filters['state']),
+            'event'    => ListControls::filter('filter_event', 'COM_TICKETSTATION_SELECTLIST_EVENT', $events, $this->filters['event']),
+            'venue'    => ListControls::filter('filter_venue', 'COM_TICKETSTATION_SELECTLIST_VENUE', $venues, $this->filters['venue']),
+            'ordering' => ListControls::ordering([
+                'startdate'   => 'COM_TICKETSTATION_DATE',
+                'ticketname'  => 'COM_TICKETSTATION_TICKETNAME',
+                'eventname'   => 'COM_TICKETSTATION_EVENTNAME',
+                'venue'       => 'COM_TICKETSTATION_VENUE',
+                'ticketprice' => 'COM_TICKETSTATION_PRICE',
+            ], $this->ordering, $this->direction),
+            'limit'    => ListControls::limit((int) $model->getState('limit')),
+        ];
+
+        $items     = $model->getList();
         $sold       = $model->getSold();
         $config     = $model->getConfig();
         $pagination = $model->getPagination();
