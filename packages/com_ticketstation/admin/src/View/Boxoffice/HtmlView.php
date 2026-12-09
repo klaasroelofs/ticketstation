@@ -514,50 +514,56 @@ class HtmlView extends BaseHtmlView
 
         $toolbar = Toolbar::getInstance('toolbar');
 
-        // Payment. Without the right to register payments only a payment request remains, and
-        // only for an order that isn't paid and while online payments are on.
+        // Payment. Without the right to register payments a payment request remains (only for
+        // an order that isn't paid and while online payments are on), and the invoice.
         $payment = AclGate::can('ticketstation.payment');
         $request = in_array($status->paid, [0, 3], true) && Shop::paymentsOn();
 
-        if ($payment || $request)
+        $dropdown = $toolbar->dropdownButton('payment-group')
+            ->text('COM_TICKETSTATION_BOXOFFICE_PAYMENT')
+            ->toggleSplit(false)
+            ->icon('fa fa-credit-card')
+            ->buttonClass('btn btn-action');
+
+        $childBar = $dropdown->getChildToolbar();
+
+        // As in the list: ask for the money first, then register money received yourself.
+        if ($request)
         {
-            $dropdown = $toolbar->dropdownButton('payment-group')
-                ->text('COM_TICKETSTATION_BOXOFFICE_PAYMENT')
-                ->toggleSplit(false)
-                ->icon('fa fa-credit-card')
-                ->buttonClass('btn btn-action');
-
-            $childBar = $dropdown->getChildToolbar();
-
-            // As in the list: ask for the money first, then register money received yourself.
-            if ($request)
-            {
-                $childBar->standardButton('sendpaymentrequest', 'COM_TICKETSTATION_RESEND_PAYMENT', 'sendpaymentrequest')
-                    ->icon('fa fa-share');
-            }
-
-            if ($payment && $status->paid !== 1)
-            {
-                $childBar->standardButton('completeorder', 'COM_TICKETSTATION_TOOLBAR_FULL_PROCESS', 'completeorder')
-                    ->icon('fa fa-cube');
-                $childBar->standardButton('payment', 'COM_TICKETSTATION_BOXOFFICE_MARK_PAID', 'payment')
-                    ->icon('fa fa-thumbs-up');
-            }
-
-            if ($payment && $status->paid !== 0)
-            {
-                $childBar->standardButton('nopayment', 'COM_TICKETSTATION_BOXOFFICE_MARK_UNPAID', 'nopayment')
-                    ->icon('fa fa-thumbs-down');
-            }
-
-            if ($payment && $status->paid === 1 && $status->refundable)
-            {
-                $childBar->divider();
-                $childBar->linkButton('refundform', 'COM_TICKETSTATION_REFUND_BUTTON')
-                    ->url('index.php?option=com_ticketstation&controller=boxoffice&task=refundform&cid=' . (int) $status->ordercode)
-                    ->icon('fa fa-reply');
-            }
+            $childBar->standardButton('sendpaymentrequest', 'COM_TICKETSTATION_RESEND_PAYMENT', 'sendpaymentrequest')
+                ->icon('fa fa-share');
         }
+
+        if ($payment && $status->paid !== 1)
+        {
+            $childBar->standardButton('completeorder', 'COM_TICKETSTATION_TOOLBAR_FULL_PROCESS', 'completeorder')
+                ->icon('fa fa-cube');
+            $childBar->standardButton('payment', 'COM_TICKETSTATION_BOXOFFICE_MARK_PAID', 'payment')
+                ->icon('fa fa-thumbs-up');
+        }
+
+        if ($payment && $status->paid !== 0)
+        {
+            $childBar->standardButton('nopayment', 'COM_TICKETSTATION_BOXOFFICE_MARK_UNPAID', 'nopayment')
+                ->icon('fa fa-thumbs-down');
+        }
+
+        if ($payment && $status->paid === 1 && $status->refundable)
+        {
+            $childBar->divider();
+            $childBar->linkButton('refundform', 'COM_TICKETSTATION_REFUND_BUTTON')
+                ->url('index.php?option=com_ticketstation&controller=boxoffice&task=refundform&cid=' . (int) $status->ordercode)
+                ->icon('fa fa-reply');
+        }
+
+        // The invoice: creates it when the order has none yet, and emails it.
+        if ($request || $payment)
+        {
+            $childBar->divider();
+        }
+
+        $childBar->standardButton('sendinvoice', 'COM_TICKETSTATION_TOOLBAR_SEND_INVOICE', 'sendinvoice')
+            ->icon('fa fa-file-alt');
 
         // Tickets: what is used most first; making the files again is the exception.
         $dropdown = $toolbar->dropdownButton('tickets-group')
@@ -588,8 +594,6 @@ class HtmlView extends BaseHtmlView
         // The tickets keep their QR codes, so this is safe for tickets already sent.
         $childBar->standardButton('processticket', 'COM_TICKETSTATION_TOOLBAR_CREATE_TICKETS', 'processticket')
             ->icon('fa fa-file-pdf');
-
-        ToolbarHelper::custom('sendinvoice', 'file-alt', '', Text::_('COM_TICKETSTATION_TOOLBAR_SEND_INVOICE'), false, false);
 
         // The order itself: only useful while it is unpaid or pending, the orders the cleanup removes.
         if ($status->keep === 1)
