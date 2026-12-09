@@ -21,7 +21,6 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_clients` (
   `city` varchar(255) DEFAULT NULL,
   `phonenumber` varchar(255) NOT NULL,
   `emailaddress` varchar(255) NOT NULL,
-  `published` tinyint(4) NOT NULL DEFAULT '0',
   `gender` varchar(25) DEFAULT NULL,
   `birthday` date DEFAULT NULL,
   `country_id` int(11) NOT NULL DEFAULT '1',

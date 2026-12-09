@@ -258,8 +258,6 @@ class AclGate
             'apply'        => self::BOXOFFICE,
             'save'         => self::BOXOFFICE,
             'cancel'       => self::MANAGE,
-            'publish'      => self::BOXOFFICE,
-            'unpublish'    => self::BOXOFFICE,
             'remove'       => self::ORDER_DELETE,
             'controlpanel' => self::MANAGE,
         ],

@@ -46,28 +46,9 @@ class HtmlView extends BaseHtmlView
         ToolbarHelper::title(Text::_('COM_TICKETSTATION_VIEW_CUSTOMER_TITLE'), 'icon-users');
 
         $toolbar = Toolbar::getInstance('toolbar');
-        $dropdown = $toolbar->dropdownButton('status-group')
-            ->text('JTOOLBAR_CHANGE_STATUS')
-            ->toggleSplit(false)
-            ->icon('icon-ellipsis-h')
-            ->buttonClass('btn btn-action')
-            ->listCheck(true);
-
-        /** @var Toolbar $childBar */
-        $childBar = $dropdown->getChildToolbar();
-
-        $childBar->publish('clients.publish')
-            ->icon('fa fa-check-circle')
-            ->text('JTOOLBAR_PUBLISH')
-            ->listCheck(true);
-
-        $childBar->unpublish('clients.unpublish')
-            ->icon('fa fa-times-circle')
-            ->text('JTOOLBAR_UNPUBLISH')
-            ->listCheck(true);
 
         if (AclGate::can('ticketstation.order.delete')) {
-            $childBar->delete('clients.remove')
+            $toolbar->delete('clients.remove')
                 ->message('JGLOBAL_CONFIRM_DELETE')
                 ->listCheck(true);
         }
@@ -84,17 +65,12 @@ class HtmlView extends BaseHtmlView
 
         $this->filters = [
             'search' => (string) $model->getState('filter.search'),
-            'state'  => (string) $model->getState('filter.state'),
         ];
 
         $this->ordering  = (string) $model->getState('list.ordering');
         $this->direction = (string) $model->getState('list.direction');
 
         $this->lists = [
-            'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
-                1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
-                0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
-            ], $this->filters['state']),
             'ordering' => ListControls::ordering([
                 'clientid'     => 'COM_TICKETSTATION_CLIENTID',
                 'name'         => 'COM_TICKETSTATION_CUSTOMER_NAME',

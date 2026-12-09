@@ -309,7 +309,6 @@ class ReservationModel extends BaseDatabaseModel
 
         $table = $this->getTable('Clients');
 
-        $data['published']  = 1;
         // Left empty: the request comes from the admin, not from the customer.
         $data['ipaddress']  = '';
 

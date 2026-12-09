@@ -36,8 +36,6 @@ class ClientsController extends BaseController {
     function __construct($config = array(), ?MVCFactoryInterface $factory = null, ?CMSApplication $app = null, ?Input $input = null)
     {
         parent::__construct($config, $factory, $app, $input);
-
-        $this->registerTask('unpublish','publish');
     }
 
     function display($cachable = false, $urlparams = array())
@@ -83,44 +81,6 @@ class ClientsController extends BaseController {
     public function save($cachable = false, $urlparams = []) {
         $this->apply();
         $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=Clients', Text::_('COM_TICKETSTATION_CLIENT_SAVED'));
-    }
-
-    function publish(){
-
-
-        $cid    = $this->input->get('cid', array(), 'array');
-        ArrayHelper::toInteger($cid);
-
-        ## Getting the task (publish/upnpublish)
-        if ($this->getTask() == 'publish') {
-            $publish = 1;
-        } else {
-            $publish = 0;
-        }
-
-        if (count( $cid ) < 1) {
-            Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_PLEASE_SELECT_VISITOR'), 'error');
-            $this->setRedirect('index.php?option=com_ticketstation&controller=clients');
-            return;
-        }
-
-        $model = $this->getModel('clients');
-
-        if($model->publish($cid, $publish))
-        {
-            if ($publish == 1) {
-                $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=clients', Text::_('COM_TICKETSTATION_CLIENT_PUBLISHED'));
-            } else {
-                $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=clients', Text::_('COM_TICKETSTATION_CLIENT_UNPUBLISHED'));
-            }
-
-        } else {
-
-            Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_CLIENT_PUBLISHED_FAILED'), 'error');
-            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=clients');
-
-        }
-
     }
 
     function remove()

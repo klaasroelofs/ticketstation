@@ -189,7 +189,6 @@ class CheckoutController extends BaseController
             $post['name']	   		= $jinput->get('name', '', 'string');
             $post['emailaddress']   = $emailaddress;
             $post['ipaddress'] 		= $_SERVER['REMOTE_ADDR'];
-            $post['published'] 		= 1;
 
             //$model->store($post);
 

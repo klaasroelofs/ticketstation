@@ -44,7 +44,6 @@ class ClientsModel extends BaseDatabaseModel
 
         $this->populateListState('clients', [
             'search' => ['searchbox', '', 'string'],
-            'state'  => ['filter_state', '', 'string'],
         ], [
             'clientid'     => 'clientid',
             'name'         => 'name',
@@ -97,13 +96,6 @@ class ClientsModel extends BaseDatabaseModel
             $query->where('(' . implode(' OR ', $where) . ')');
         }
 
-        $state = (string) $this->getState('filter.state');
-
-        if ($state === '0' || $state === '1')
-        {
-            $query->where($db->quoteName('published') . ' = ' . (int) $state);
-        }
-
         $query->order($this->getSortClause());
         $query->order($db->quoteName('clientid') . ' ASC');
 
@@ -137,45 +129,6 @@ class ClientsModel extends BaseDatabaseModel
 
     }
 
-    function publish($cid = array(), $publish = 1) {
-
-        ## Count the cids
-        if (count( $cid )) {
-
-            ## Make cids safe, against SQL injections
-            ArrayHelper::toInteger($cid);
-
-            ## Implode cids for more actions (when more selected)
-            $cids = implode( ',', $cid );
-
-            $db = Factory::getContainer()->get('DatabaseDriver');
-            $query  = $db->getQuery(true);
-
-            $fields = array(
-                $db->quoteName('published') . ' = '.(int) $publish
-            );
-
-            $conditions = array(
-                $db->quoteName('clientid') . ' IN ('.$cids.')'
-            );
-
-            $query->update($db->quoteName('#__ticketstation_clients'))->set($fields)->where($conditions);
-
-            $db->setQuery($query);
-
-            $result = $db->execute();
-
-            if (!$result) {
-                return false;
-            }
-
-            return true;
-
-
-        }
-
-        return false;
-    }
 
     function store($data)
     {
