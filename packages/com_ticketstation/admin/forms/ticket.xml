@@ -46,7 +46,7 @@
         <field
                 name="venue"
                 type="sql"
-                query="SELECT id, venue FROM #__ticketstation_venues WHERE published = 1"
+                query="SELECT id, venue FROM #__ticketstation_venues ORDER BY venue"
                 key_field="id"
                 value_field="venue"
                 label="COM_TICKETSTATION_VENUE"

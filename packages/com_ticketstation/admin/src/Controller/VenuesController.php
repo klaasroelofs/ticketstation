@@ -40,7 +40,6 @@ class VenuesController extends BaseController
         parent::__construct($config, $factory, $app, $input);
 
         $this->registerTask( 'add' , 'edit' );
-        $this->registerTask('unpublish','publish');
         //$this->registerTask('apply','save' );
     }
 
@@ -58,44 +57,6 @@ class VenuesController extends BaseController
         $jinput->set('layout', 'form');
         $jinput->set('view', 'venues');
         parent::display();
-    }
-
-    function publish()
-    {
-
-        $cid = $this->input->get('cid', array(), 'array');
-        ArrayHelper::toInteger($cid);
-
-        ## Getting the task (publish/upnpublish)
-        if ($this->getTask() == 'publish') {
-            $publish = 1;
-        } else {
-            $publish = 0;
-        }
-
-        if (count( $cid ) < 1) {
-            Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_SELECT_ITEM'), 'error');
-            $this->setRedirect('index.php?option=com_ticketstation&controller=venues');
-            return;
-        }
-
-        $model = $this->getModel('venues');
-
-        if($model->publish($cid, $publish))
-        {
-            if ($publish == 1) {
-                $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=venues', Text::_('COM_TICKETSTATION_VENUE_PUBLISHED'));
-            } else {
-                $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=venues', Text::_('COM_TICKETSTATION_VENUE_UNPUBLISHED'));
-            }
-
-        } else {
-
-            Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_VENUE_PUBLISHED_FAILED'), 'error');
-            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=venues');
-
-        }
-
     }
 
     function remove()

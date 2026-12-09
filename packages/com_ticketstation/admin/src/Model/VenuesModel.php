@@ -35,7 +35,6 @@ class VenuesModel extends BaseDatabaseModel
 
         $this->populateListState('venues', [
             'search' => ['searchbox', '', 'string'],
-            'state'  => ['filter_state', '', 'string'],
         ], [
             'id'      => 'id',
             'venue'   => 'venue',
@@ -57,7 +56,6 @@ class VenuesModel extends BaseDatabaseModel
         $db     = Factory::getContainer()->get('DatabaseDriver');
         $query  = $db->getQuery(true)->from($db->quoteName('#__ticketstation_venues'));
         $search = (string) $this->getState('filter.search');
-        $state  = (string) $this->getState('filter.state');
 
         if ($search !== '')
         {
@@ -65,11 +63,6 @@ class VenuesModel extends BaseDatabaseModel
             $query->where('(' . $db->quoteName('venue') . ' LIKE :venue OR ' . $db->quoteName('city') . ' LIKE :city)')
                 ->bind(':venue', $like)
                 ->bind(':city', $like);
-        }
-
-        if ($state === '0' || $state === '1')
-        {
-            $query->where($db->quoteName('published') . ' = ' . (int) $state);
         }
 
         return $query;
@@ -141,43 +134,6 @@ class VenuesModel extends BaseDatabaseModel
         $data = $db->loadObject();
 
         return $data;
-    }
-
-    function publish($cid = array(), $publish = 1)
-    {
-        ## Count the cids
-        if (count( $cid ))
-        {
-            ## Make cids safe, against SQL injections
-            ArrayHelper::toInteger($cid);
-            ## Implode cids for more actions (when more selected)
-            $cids = implode( ',', $cid );
-
-            $db = Factory::getContainer()->get('DatabaseDriver');
-
-            $query = $db->getQuery(true);
-
-            $fields = array(
-                $db->quoteName('published') . ' = ' . $db->quote((int) $publish)
-            );
-
-            $conditions = array(
-                $db->quoteName('id') . ' IN ('.$cids.')'
-            );
-
-            $query->update($db->quoteName('#__ticketstation_venues'))->set($fields)->where($conditions);
-
-            $db->setQuery($query);
-
-            $result = $db->execute();
-
-            if (!$result) {
-                return false;
-            }
-
-        }
-
-        return true;
     }
 
     public function store($data)

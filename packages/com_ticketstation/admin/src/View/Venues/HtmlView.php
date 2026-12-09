@@ -11,7 +11,6 @@ namespace Ticketstation\Component\Ticketstation\Administrator\View\Venues;
 
 defined('_JEXEC') or die;
 
-use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\Toolbar;
@@ -52,32 +51,9 @@ class HtmlView extends BaseHtmlView
         }
 
         $toolbar = Toolbar::getInstance('toolbar');
-        $dropdown = $toolbar->dropdownButton('status-group')
-            ->text('JTOOLBAR_CHANGE_STATUS')
-            ->toggleSplit(false)
-            ->icon('icon-ellipsis-h')
-            ->buttonClass('btn btn-action')
-            ->listCheck(true);
-
-        /** @var Toolbar $childBar */
-        $childBar = $dropdown->getChildToolbar();
-
-        if (AclGate::can('core.edit.state')) {
-            $childBar->publish('venues.publish')
-                ->icon('fa fa-check-circle')
-                ->text('JTOOLBAR_PUBLISH')
-                ->listCheck(true);
-        }
-
-        if (AclGate::can('core.edit.state')) {
-            $childBar->unpublish('venues.unpublish')
-                ->icon('fa fa-times-circle')
-                ->text('JTOOLBAR_UNPUBLISH')
-                ->listCheck(true);
-        }
 
         if (AclGate::can('core.delete')) {
-            $childBar->delete('venues.remove')
+            $toolbar->delete('venues.remove')
                 ->message('JGLOBAL_CONFIRM_DELETE')
                 ->listCheck(true);
         }
@@ -93,17 +69,12 @@ class HtmlView extends BaseHtmlView
 
         $this->filters = [
             'search' => (string) $model->getState('filter.search'),
-            'state'  => (string) $model->getState('filter.state'),
         ];
 
         $this->ordering  = (string) $model->getState('list.ordering');
         $this->direction = (string) $model->getState('list.direction');
 
         $this->lists = [
-            'state'    => ListControls::filter('filter_state', 'COM_TICKETSTATION_SELECTLIST_PUBLISHING_STATE', [
-                1 => Text::_('COM_TICKETSTATION_PUBLISHED'),
-                0 => Text::_('COM_TICKETSTATION_UNPUBLSIHED'),
-            ], $this->filters['state']),
             'ordering' => ListControls::ordering([
                 'venue' => 'COM_TICKETSTATION_VENUE_NAME',
                 'city'  => 'COM_TICKETSTATION_CITY',
@@ -141,17 +112,8 @@ class HtmlView extends BaseHtmlView
         $data = $this->get('data');
         $config = $this->get('config');
 
-        $yesno = array(
-            '1' => array('value' => '1', 'text' => Text::_('COM_TICKETSTATION_YES')),
-            '0' => array('value' => '0', 'text' => Text::_('COM_TICKETSTATION_NO')),
-        );
-
-        $lists['published'] = HTMLHelper::_('select.genericList', $yesno, 'published', ' class="input" ', 'value', 'text',
-            isset($data->published) ? $data->published : 0);
-
         $this->data = $data;
         $this->config = $config;
-        $this->lists = $lists;
 
         ## Seat plan templates of this venue (made in the seat plan editor of its tickets).
         $this->seatplanTemplates = \Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanLayout::templates((int) ($data->id ?? 0));

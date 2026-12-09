@@ -154,8 +154,6 @@ class AclGate
             'apply'          => self::SAVE,
             'save'           => self::SAVE,
             'cancel'         => self::MANAGE,
-            'publish'        => 'core.edit.state',
-            'unpublish'      => 'core.edit.state',
             'remove'         => 'core.delete',
             'exporttemplate' => self::MANAGE,
             'controlpanel'   => self::MANAGE,
