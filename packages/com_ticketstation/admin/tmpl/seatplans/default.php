@@ -8,7 +8,6 @@
  */
 
 use \Joomla\CMS\HTML\HTMLHelper;
-use Joomla\CMS\Button\PublishedButton;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
@@ -53,9 +52,6 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                 <table class="table itemList">
                     <thead>
                     <tr>
-                        <td class="w-1 text-center">
-                            <input class="form-check-input" type="checkbox" name="checkall-toggle" value="" title="<?= Text::_('JGLOBAL_CHECK_ALL'); ?>" onclick="Joomla.checkAll(this)">
-                        </td>
                         <th scope="col" class="w-1 text-center"><?php echo Text::_( 'COM_TICKETSTATION_PUBLISHING_STATE' ); ?></th>
                         <th scope="col"><?= ListControls::sort('COM_TICKETSTATION_TICKETNAME', 'ticketname', $this->ordering, $this->direction); ?></th>
                         <th scope="col" class="d-none d-md-table-cell"><?= ListControls::sort('COM_TICKETSTATION_VENUE', 'venue', $this->ordering, $this->direction); ?></th>
@@ -69,20 +65,15 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
 
                         ## Give give $row the this->item[$i]
                         $row        = $this->items[$i];
-                        $published 	= HTMLHelper::_('grid.published', $row, $i );
-                        $checked    = HTMLHelper::_('grid.id', $i, $row->ticketid );
                         $link_seatchart = 'index.php?option=com_ticketstation&controller=seatplans&task=displaychart&cid=' . $row->ticketid;
+                        $stateHint  = Text::_((int) $row->published === 1 ? 'COM_TICKETSTATION_SEATPLANS_PUBLISHED_HINT' : 'COM_TICKETSTATION_SEATPLANS_UNPUBLISHED_HINT');
 
                         ?>
                         <tr class="row<?= $i;?>">
-                            <td class="text-center"><?php echo $checked; ?></td>
                             <td class="text-center">
-                                <?php
-                                $options = [
-                                    'id' => 'state-' . $row->ticketid
-                                ];
-                                echo (new PublishedButton)->render((int) $row->published, $i, $options);
-                                ?>
+                                <?php // The ticket's own state, for information: it is changed on the Tickets screen. ?>
+                                <span class="<?= (int) $row->published === 1 ? 'icon-publish text-success' : 'icon-unpublish text-danger'; ?>" title="<?= $this->escape($stateHint); ?>" aria-hidden="true"></span>
+                                <span class="visually-hidden"><?= $this->escape($stateHint); ?></span>
                             </td>
                             <td>
                                 <strong><?= $row->eventname; ?></strong><br />
@@ -114,7 +105,6 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <input name = "option" type="hidden" value="com_ticketstation" />
     <input name = "controller" type="hidden" value="seatplans"/>
     <input name = "task" type="hidden" value="" />
-    <input name = "boxchecked" type="hidden" value="0"/>
     <?= HTMLHelper::_( 'form.token' ); ?>
 
 </form>

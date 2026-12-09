@@ -40,8 +40,6 @@ class SeatplansController extends BaseController {
     function __construct($config = array(), ?MVCFactoryInterface $factory = null, ?CMSApplication $app = null, ?Input $input = null)
     {
         parent::__construct($config, $factory, $app, $input);
-
-        $this->registerTask('unpublish','publish');
     }
 
     function display($cachable = false, $urlparams = array())
