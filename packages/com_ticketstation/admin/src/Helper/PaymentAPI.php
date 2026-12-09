@@ -10,6 +10,7 @@
 namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Uri\Uri;
 use stdClass;
 
 defined('_JEXEC') or die;
@@ -588,7 +589,7 @@ class PaymentAPI
 
         $encoded_link = base64_encode('token=' . $token);
 
-        return URI::root() . 'index.php?option=com_ticketstation&controller=validate&task=pay&order=' . $encoded_link;
+        return Uri::root() . 'index.php?option=com_ticketstation&controller=validate&task=pay&order=' . $encoded_link;
     }
 
     public function generateConfirmationLink($ordercode = null)
@@ -606,7 +607,7 @@ class PaymentAPI
 
         $encoded_link = base64_encode('token=' . $token);
 
-        return URI::root() . 'index.php?option=com_ticketstation&controller=validate&task=waitinglist&order=' . $encoded_link;
+        return Uri::root() . 'index.php?option=com_ticketstation&controller=validate&task=waitinglist&order=' . $encoded_link;
     }
 
     /**
@@ -632,6 +633,6 @@ class PaymentAPI
         }
 
         $encoded_link = base64_encode('token=' . $result->validation_token);
-        return URI::root() . 'index.php?option=com_ticketstation&controller=validate&task=waitinglist&order=' . $encoded_link;
+        return Uri::root() . 'index.php?option=com_ticketstation&controller=validate&task=waitinglist&order=' . $encoded_link;
     }
 }

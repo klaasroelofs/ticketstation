@@ -379,16 +379,6 @@ class DashboardData
         $add('COM_TICKETSTATION_CPANEL_ATTENTION_MAIL_JOOMLA_SENDER', MailHelper::isEmailAddress($sender) ? 0 : 1,
             $companyLink, 'fa-at');
 
-        // Payments still pending (Mollie status open/pending).
-        $query = $db->getQuery(true)
-            ->select('COUNT(DISTINCT ordercode)')
-            ->from($db->quoteName('#__ticketstation_orders'))
-            ->where(TestData::condition('test'))
-            ->where($db->quoteName('paid') . ' = 3');
-        $db->setQuery($query);
-        $add('COM_TICKETSTATION_CPANEL_ATTENTION_PENDING', $db->loadResult(),
-            self::boxofficeLink(4), 'fa-clock');
-
         // Refunds and chargebacks made in the Mollie dashboard that wait for a decision about the
         // tickets, and refunds that failed after the tickets were dealt with. One opens straight
         // away; more open the Box Office filtered on them.
@@ -428,17 +418,21 @@ class DashboardData
         $add('COM_TICKETSTATION_CPANEL_ATTENTION_KEPT', $db->loadResult(),
             self::boxofficeLink(0, 0, 1), 'fa-thumbtack', 'secondary');
 
-        // Unfinished orders that will not be cleaned up automatically.
+        // Not Paid and Pending orders that nothing removes, because the automatic cleanup is off.
+        // Kept orders have their own line above; a basket without customer details isn't in the
+        // Box Office, so it isn't counted either.
         if ($config->remove_unfinished != 1)
         {
             $query = $db->getQuery(true)
                 ->select('COUNT(DISTINCT ordercode)')
                 ->from($db->quoteName('#__ticketstation_orders'))
                 ->where(TestData::condition('test'))
-                ->where($db->quoteName('paid') . ' = 0');
+                ->whereIn($db->quoteName('paid'), [0, 3])
+                ->where($db->quoteName('keep') . ' = 0')
+                ->where($db->quoteName('userid') . ' != 0');
             $db->setQuery($query);
             $add('COM_TICKETSTATION_CPANEL_ATTENTION_UNFINISHED', $db->loadResult(),
-                self::boxofficeLink(2), 'fa-shopping-cart', 'secondary');
+                self::boxofficeLink(6, 0, 2), 'fa-shopping-cart', 'secondary');
         }
 
         // Confirmed waitinglist entries that have not been processed yet.

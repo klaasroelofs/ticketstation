@@ -71,6 +71,11 @@ class BoxofficeModel extends ListModel
     private const FILTER_REFUND_ATTENTION = 5;
 
     /**
+     * Payment status filter: Not Paid or Pending, the orders still waiting for their money.
+     */
+    private const FILTER_OPEN = 6;
+
+    /**
      * @var int
      */
     protected $id;
@@ -648,6 +653,10 @@ class BoxofficeModel extends ListModel
         {
             $query->having('MAX(' . $db->quoteName('a.paid') . ') = ' . self::PAID_FILTER[$paid]);
         }
+        elseif ($paid === self::FILTER_OPEN)
+        {
+            $query->having('MAX(' . $db->quoteName('a.paid') . ') IN (0, 3)');
+        }
         elseif ($paid === self::FILTER_REFUNDED)
         {
             $query->having('(MAX(' . $db->quoteName('a.paid') . ') = 2 OR EXISTS (SELECT 1 FROM ' . $db->quoteName('#__ticketstation_refunds', 'rf')
@@ -973,6 +982,11 @@ class BoxofficeModel extends ListModel
             }, $lines));
 
             if (isset(self::PAID_FILTER[$paid]) && $maxPaid !== self::PAID_FILTER[$paid])
+            {
+                continue;
+            }
+
+            if ($paid === self::FILTER_OPEN && !in_array($maxPaid, [0, 3], true))
             {
                 continue;
             }

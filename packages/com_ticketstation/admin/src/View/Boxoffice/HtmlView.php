@@ -116,6 +116,7 @@ class HtmlView extends BaseHtmlView
             2 => Text::_('COM_TICKETSTATION_UNPAID_OVERVIEW'),
             3 => Text::_('COM_TICKETSTATION_REFUNDED'),
             4 => Text::_('COM_TICKETSTATION_PENDING'),
+            6 => Text::_('COM_TICKETSTATION_BOXOFFICE_FILTER_OPEN'),
             5 => Text::_('COM_TICKETSTATION_REFUND_FILTER_ATTENTION'),
         ], $filters['paid']);
 
