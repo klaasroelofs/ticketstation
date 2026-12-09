@@ -19,6 +19,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
 use Joomla\Utilities\ArrayHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketcleaner;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
 
 /**
  * Ticketstation Tickets Model
@@ -301,17 +302,13 @@ class TicketsModel extends ListModel
     }
 
     /**
-     * Deletes the generated PDFs of an order (Ticket-<ordercode>.pdf and Tickets-<ordercode>.pdf).
+     * Deletes the generated PDFs of an order (its single and its combined ticket file).
      * A missing file is no error: they are made on demand.
      */
     function _deleteOrderFiles($ordercode)
     {
-        $folder = JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/';
-
-        foreach (['Ticket-', 'Tickets-'] as $prefix)
+        foreach ([Tickets::singlePath($ordercode), Tickets::combinedPath($ordercode)] as $file)
         {
-            $file = $folder . $prefix . (int) $ordercode . '.pdf';
-
             if (is_file($file))
             {
                 @unlink($file);

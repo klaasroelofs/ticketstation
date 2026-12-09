@@ -81,46 +81,20 @@ class PaymentresultController extends BaseController
             //Mark downloaded
             $this->MarkDownloaded($ordercode);
 
-            $multi_ticket = Tickets::combinedPath($ordercode);
-            $filepath     = JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/';
-
-            if ( ! file_exists($multi_ticket))
-            {
-                $filename = Tickets::singleName($ordercode);
-            }
-            else
-            {
-                $filename = Tickets::combinedName($ordercode);
-            }
-
-            // get the file mime type using the file extension
-            switch (strtolower(substr(strrchr($filepath . $filename, '.'), 1)))
-            {
-                case 'pdf':
-                    $mime = 'application/pdf';
-                    break;
-                case 'zip':
-                    $mime = 'application/zip';
-                    break;
-                case 'jpeg':
-                case 'jpg':
-                    $mime = 'image/jpg';
-                    break;
-                default:
-                    $mime = 'application/force-download';
-            }
+            // The order's PDF: all its tickets, or its single ticket
+            $path = file_exists(Tickets::combinedPath($ordercode)) ? Tickets::combinedPath($ordercode) : Tickets::singlePath($ordercode);
 
             header('Pragma: public');    // required
             header('Expires: 0');        // no cache
             header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-            header('Last-Modified: ' . gmdate('D, d M Y H:i:s', filemtime($filepath . $filename)) . ' GMT');
+            header('Last-Modified: ' . gmdate('D, d M Y H:i:s', filemtime($path)) . ' GMT');
             header('Cache-Control: private', false);
-            header('Content-Type: ' . $mime);
-            header('Content-Disposition: attachment; filename="' . basename($filename) . '"');
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . Tickets::displayName($path) . '"');
             header('Content-Transfer-Encoding: binary');
-            header('Content-Length: ' . filesize($filepath . $filename));    // provide file size
+            header('Content-Length: ' . filesize($path));
             header('Connection: close');
-            readfile($filepath . $filename);        // push it out
+            readfile($path);
             exit();
 
         } else {

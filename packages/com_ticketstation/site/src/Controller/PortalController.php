@@ -19,6 +19,7 @@ use Joomla\CMS\Router\Route;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Calendar;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Portal;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SiteCaptcha;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 /**
@@ -217,7 +218,7 @@ class PortalController extends BaseController
             $this->refuse();
         }
 
-        $this->send($file, 'application/pdf');
+        $this->send($file, 'application/pdf', Tickets::displayName($file));
     }
 
     /**
@@ -416,10 +417,10 @@ class PortalController extends BaseController
         $app->redirect($this->portalUrl());
     }
 
-    private function send(string $path, string $type): never
+    private function send(string $path, string $type, string $name = ''): never
     {
         header('Content-Type: ' . $type);
-        header('Content-Disposition: attachment; filename="' . basename($path) . '"');
+        header('Content-Disposition: attachment; filename="' . ($name !== '' ? $name : basename($path)) . '"');
         header('Content-Length: ' . filesize($path));
         header('Cache-Control: private, no-store');
         header('X-Robots-Tag: noindex');

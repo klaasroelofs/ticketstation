@@ -103,7 +103,7 @@ class SendonPayment
             $message->appendPlaceholder('portallink');
         }
 
-        $message->attachment($attachment);
+        $message->attachment($attachment, Tickets::displayName($attachment));
 
         ## "Add to calendar": the order's events as an .ics file next to the tickets
         $message->stringAttachment(Calendar::ics((int) $this->eid), 'event-' . (int) $this->eid . '.ics', 'text/calendar');

@@ -283,6 +283,46 @@ class com_ticketstationInstallerScript extends InstallerScript
         {
             // Not fatal: see above
         }
+
+        $this->keyTicketFiles($folder);
+    }
+
+    /**
+     * Since 2.42.2 a ticket PDF is kept as Ticket(s)-<ordercode>-<key>.pdf, so it can't be fetched
+     * by its order number on a web server that ignores the folder's .htaccess (nginx, IIS). Renames
+     * the files of existing orders to that name. The key is the one of Tickets::fileKey(); keep the
+     * two in step. A file that can't be renamed is deleted: it is made again when it is needed,
+     * and left alone it would stay reachable under the old name.
+     */
+    private function keyTicketFiles(string $folder): void
+    {
+        $secret = (string) \Joomla\CMS\Factory::getApplication()->get('secret');
+
+        foreach ((array) glob($folder . 'Ticket*-*.pdf') as $old)
+        {
+            if (!preg_match('/^(Tickets?)-(\d+)\.pdf$/', basename($old), $match))
+            {
+                continue;
+            }
+
+            $key = substr(hash_hmac('sha256', 'ticketstation-ticket-file:' . (int) $match[2], $secret), 0, 16);
+            $new = $folder . $match[1] . '-' . (int) $match[2] . '-' . $key . '.pdf';
+
+            if (is_file($new) || !@rename($old, $new))
+            {
+                @unlink($old);
+            }
+        }
+
+        // Older names the step above left behind, and multi-<ordercode>.pdf from long ago: no
+        // longer read, and just as easy to guess.
+        foreach (['eTicket-*.pdf', 'eTickets-*.pdf', 'multi-*.pdf'] as $pattern)
+        {
+            foreach ((array) glob($folder . $pattern) as $old)
+            {
+                @unlink($old);
+            }
+        }
     }
 
     /**

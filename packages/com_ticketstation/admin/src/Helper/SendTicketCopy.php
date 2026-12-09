@@ -89,7 +89,7 @@ class SendTicketCopy
             $message->appendPlaceholder('portallink');
         }
 
-        $message->attachment($attachment);
+        $message->attachment($attachment, Tickets::displayName($attachment));
 
         if ( ! $message->send())
         {

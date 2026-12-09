@@ -444,8 +444,6 @@ class Refund
      */
     public static function refreshTicketFiles(int $ordercode): void
     {
-        $folder = JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/';
-
         if (file_exists(Tickets::combinedPath($ordercode))) {
             return;
         }

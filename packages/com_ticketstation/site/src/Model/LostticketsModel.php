@@ -103,10 +103,7 @@ class LostticketsModel extends BaseDatabaseModel
         $db->setQuery($query);
         $orderids = $db->loadColumn();
 
-        $folder = JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/';
-        $file   = count($orderids) > 1 ? Tickets::combinedName($ordercode) : Tickets::singleName($ordercode);
-
-        return is_file($folder . $file);
+        return is_file(count($orderids) > 1 ? Tickets::combinedPath($ordercode) : Tickets::singlePath($ordercode));
     }
 
     /**

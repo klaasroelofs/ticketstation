@@ -65,6 +65,16 @@ final class PaymentStarter
         $app = Factory::getApplication();
         $db  = Factory::getContainer()->get('DatabaseDriver');
 
+        ## Only the order of this browser: the one in its cart, or the one it just tried to pay
+        ## (a retry after a failed payment, when the cart has been cleared). Order numbers run one
+        ## after the other, so a posted number alone must not be enough to pay, or to take over,
+        ## someone else's order.
+        if (!self::isOwnOrder($ordercode))
+        {
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_ORDER_NO_LONGER_AVAILABLE'), 'error');
+            $app->redirect(self::url('upcoming'));
+        }
+
         ## Test mode is for logged-in staff only: a visitor who still has a cart from before the
         ## mode was switched on can't pay it.
         if (Shop::isClosed())
@@ -209,6 +219,23 @@ final class PaymentStarter
         }
 
         return null;
+    }
+
+    /**
+     * Whether the order belongs to this browser session: it is the order in the cart, or the
+     * order whose payment this session started and came back from.
+     */
+    private static function isOwnOrder(int $ordercode): bool
+    {
+        if ($ordercode <= 0)
+        {
+            return false;
+        }
+
+        $session = Factory::getApplication()->getSession();
+
+        return $ordercode === (int) $session->get('ordercode')
+            || $ordercode === (int) $session->get('ticketstation.authorized_ordercode');
     }
 
     private static function url(string $view): string

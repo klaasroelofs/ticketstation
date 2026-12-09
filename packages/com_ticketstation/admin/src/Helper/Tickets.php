@@ -21,6 +21,9 @@ defined('_JEXEC') or die('Restricted access');
 
 class Tickets
 {
+    /** Where the ticket PDFs are kept. */
+    private const FOLDER = JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/';
+
     /**
      * Sorts the tickets of one order: per event, per parent ticket (a child ticket goes with its
      * parent; the parent with the earliest ticket date first), and within that tickets without
@@ -52,7 +55,8 @@ class Tickets
     }
 
     /**
-     * The file name of the PDF of an order with a single (valid) ticket, and where it is kept.
+     * The file name the customer sees for the PDF of an order with a single (valid) ticket;
+     * singlePath() is where it is kept, under a name with a key (see fileKey()).
      */
     public static function singleName($ordercode): string
     {
@@ -61,7 +65,7 @@ class Tickets
 
     public static function singlePath($ordercode): string
     {
-        return JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/' . self::singleName($ordercode);
+        return self::FOLDER . 'Ticket-' . (int) $ordercode . '-' . self::fileKey($ordercode) . '.pdf';
     }
 
     /**
@@ -74,11 +78,34 @@ class Tickets
     }
 
     /**
-     * Where the PDF with all tickets of an order is kept (not reachable from the web).
+     * Where the PDF with all tickets of an order is kept.
      */
     public static function combinedPath($ordercode): string
     {
-        return JPATH_ADMINISTRATOR . '/components/com_ticketstation/tickets/' . self::combinedName($ordercode);
+        return self::FOLDER . 'Tickets-' . (int) $ordercode . '-' . self::fileKey($ordercode) . '.pdf';
+    }
+
+    /**
+     * The part of a stored file name that can't be guessed. The folder refuses web access through
+     * its .htaccess, but nginx and IIS don't read that file, and order numbers run one after the
+     * other: with the order number alone anyone could fetch the tickets there. Derived from the
+     * site's secret, so it needs no storage; the installer script renames older files to it
+     * (keep the two in step). When the secret changes, the files are made again when needed.
+     */
+    private static function fileKey($ordercode): string
+    {
+        $secret = (string) Factory::getApplication()->get('secret');
+
+        return substr(hash_hmac('sha256', 'ticketstation-ticket-file:' . (int) $ordercode, $secret), 0, 16);
+    }
+
+    /**
+     * The name the customer sees for a stored ticket file (as attachment or download): the
+     * stored name without its key, e.g. Tickets-26001.pdf.
+     */
+    public static function displayName(string $path): string
+    {
+        return (string) preg_replace('/-[0-9a-f]{16}(?=\.pdf$)/', '', basename($path));
     }
 
     /**

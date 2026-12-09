@@ -523,9 +523,9 @@ class eTicketsMessage
 
         if ( ! empty($this->attachment))
         {
-            foreach ($this->attachment as $attachment)
+            foreach ($this->attachment as [$attachment, $name])
             {
-                $mailer->addAttachment($attachment);
+                $mailer->addAttachment($attachment, $name);
             }
         }
 
@@ -589,23 +589,17 @@ class eTicketsMessage
         return $this;
     }
 
-    public function attachment($file)
+    /**
+     * Attaches files that exist. $name is what the recipient sees; empty keeps the file's own
+     * name (a ticket file is stored under a name with a key the customer shouldn't see).
+     */
+    public function attachment($file, string $name = '')
     {
-        if (is_array($file))
+        foreach ((array) $file as $attachment)
         {
-            foreach ($file as $attachment)
+            if (file_exists($attachment))
             {
-                if (file_exists($attachment))
-                {
-                    $this->attachment[] = $attachment;
-                }
-            }
-        }
-        else
-        {
-            if (file_exists($file))
-            {
-                $this->attachment[] = $file;
+                $this->attachment[] = [$attachment, $name];
             }
         }
 
