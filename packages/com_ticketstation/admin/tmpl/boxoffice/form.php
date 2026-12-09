@@ -385,36 +385,47 @@ $progress = function (int $done) use ($status) {
     <div class="card-body">
 
         <div class="d-flex flex-wrap gap-2 mb-3" role="toolbar" aria-label="<?= Text::_('COM_TICKETSTATION_TICKETS_IN_ORDER'); ?>">
+            <?php // Only what can change: marking as scanned while not all tickets are, back while some are, and so on. ?>
             <div class="btn-group" role="group">
+                <?php if ($status->scanned < $status->tickets) { ?>
                 <joomla-toolbar-button task="markasscanned" list-selection>
                     <button class="btn btn-outline-primary" type="button">
                         <span class="fa fa-qrcode" aria-hidden="true"></span>
                         <?= Text::_('COM_TICKETSTATION_BOXOFFICE_MARK_SCANNED'); ?>
                     </button>
                 </joomla-toolbar-button>
+                <?php } ?>
+                <?php if ($status->scanned > 0) { ?>
                 <joomla-toolbar-button task="resetscanstate" list-selection>
                     <button class="btn btn-outline-primary" type="button">
                         <span class="fa fa-undo" aria-hidden="true"></span>
                         <?= Text::_('COM_TICKETSTATION_BOXOFFICE_MARK_NOT_SCANNED'); ?>
                     </button>
                 </joomla-toolbar-button>
+                <?php } ?>
             </div>
 
             <div class="btn-group" role="group">
+                <?php if ($status->blocked < $status->tickets) { ?>
                 <joomla-toolbar-button task="blocked" list-selection>
                     <button class="btn btn-outline-primary" type="button">
                         <span class="fa fa-lock" aria-hidden="true"></span>
                         <?= Text::_('COM_TICKETSTATION_BOXOFFICE_BLOCK'); ?>
                     </button>
                 </joomla-toolbar-button>
+                <?php } ?>
+                <?php if ($status->blocked > 0) { ?>
                 <joomla-toolbar-button task="unlock" list-selection>
                     <button class="btn btn-outline-primary" type="button">
                         <span class="fa fa-unlock" aria-hidden="true"></span>
                         <?= Text::_('COM_TICKETSTATION_BOXOFFICE_UNBLOCK'); ?>
                     </button>
                 </joomla-toolbar-button>
+                <?php } ?>
             </div>
 
+            <?php // A new code makes the ticket files again: only for a paid order whose tickets were created. ?>
+            <?php if ($status->actions->paid && $status->actions->created > 0) { ?>
             <joomla-toolbar-button task="renewcodes" list-selection
                                    confirm-message="<?= $this->escape(Text::_('COM_TICKETSTATION_BOXOFFICE_RENEW_CODES_CONFIRM')); ?>">
                 <button class="btn btn-outline-primary" type="button">
@@ -422,6 +433,7 @@ $progress = function (int $done) use ($status) {
                     <?= Text::_('COM_TICKETSTATION_BOXOFFICE_RENEW_CODES'); ?>
                 </button>
             </joomla-toolbar-button>
+            <?php } ?>
 
             <?php if (AclGate::can('ticketstation.order.delete')) { ?>
             <joomla-toolbar-button task="removeSingleOrder" list-selection class="ms-auto"

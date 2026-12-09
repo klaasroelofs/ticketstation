@@ -30,6 +30,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Coupon;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\PaymentAPI;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\PaymentCurrencies;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderActions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SendTicketCopy;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ticketcreator;
@@ -132,8 +133,8 @@ class BoxofficeModel extends ListModel
     public $skippedPaymentRequests = [];
 
     /**
-     * Ordercodes sendTicketsForOrders() sent nothing for, because they aren't paid or have no
-     * tickets yet.
+     * Ordercodes sendTicketsForOrders() sent nothing for, because they aren't paid, their
+     * tickets haven't all been created yet, or they have all been sent already.
      *
      * @var string[]
      */
@@ -1947,6 +1948,8 @@ class BoxofficeModel extends ListModel
             ## Make cids safe, against SQL injections
             ArrayHelper::toInteger($cid);
 
+            $states = OrderActions::states($cid);
+
             for ($i = 0, $n = count($cid); $i < $n; $i++)
             {
                 $ordercode = $cid[$i];
@@ -1954,8 +1957,12 @@ class BoxofficeModel extends ListModel
                 ## Start the API to process everything.
                 $newProcess = new PaymentAPI((int) $ordercode);
 
-                ## Set order to paid:
-                $payment_state = $newProcess->updateOrder();
+                ## Set order to paid, unless it is already (then only the tickets are left to
+                ## create and send, see OrderActions::canComplete()):
+                if (empty($states[$ordercode]->paid))
+                {
+                    $newProcess->updateOrder();
+                }
 
                 ## Create th tickets:
                 $ticket_creator = $newProcess->createTickets();
@@ -2378,8 +2385,8 @@ class BoxofficeModel extends ListModel
     /**
      * Emails the tickets of the given orders to their customers, the way a completed payment
      * does (PaymentAPI::sendTickets(): with the invoice when that is sent automatically). Only
-     * paid orders whose tickets have all been created get a mail; the others are listed in
-     * $skippedTicketMails.
+     * paid orders whose tickets have all been created and not all been sent get a mail (see
+     * OrderActions::canSendTickets()); the others are listed in $skippedTicketMails.
      *
      * @param   int[]  $cid  ordercodes
      *
@@ -2394,30 +2401,17 @@ class BoxofficeModel extends ListModel
 
         ArrayHelper::toInteger($cid);
 
-        $db = Factory::getContainer()->get('DatabaseDriver');
+        $states = OrderActions::states($cid);
 
-        $query = $db->getQuery(true)
-            ->select([
-                $db->quoteName('ordercode'),
-                'MIN(' . $db->quoteName('paid') . ' = 1) AS ' . $db->quoteName('paid'),
-                'MIN(COALESCE(' . $db->quoteName('pdfcreated') . ', 0)) AS ' . $db->quoteName('created'),
-                'SUM(' . Refund::validSql() . ') AS ' . $db->quoteName('valid'),
-            ])
-            ->from($db->quoteName('#__ticketstation_orders'))
-            ->whereIn($db->quoteName('ordercode'), $cid)
-            ->group($db->quoteName('ordercode'));
-
-        $db->setQuery($query);
-
-        foreach ($db->loadObjectList() as $order)
+        foreach ($cid as $ordercode)
         {
-            if ((int) $order->paid !== 1 || (int) $order->created !== 1 || (int) $order->valid === 0)
+            if (!isset($states[$ordercode]) || !OrderActions::canSendTickets($states[$ordercode]))
             {
-                $this->skippedTicketMails[] = $order->ordercode;
+                $this->skippedTicketMails[] = $ordercode;
                 continue;
             }
 
-            (new PaymentAPI((int) $order->ordercode))->sendTickets();
+            (new PaymentAPI($ordercode))->sendTickets();
         }
 
         return true;

@@ -24,6 +24,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Invoice;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\PaymentCurrencies;
 use Ticketstation\Component\Ticketstation\Administrator\Payment\PaymentDetails;
 use Ticketstation\Component\Ticketstation\Administrator\Payment\ProviderRegistry;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderActions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
@@ -345,6 +346,8 @@ class HtmlView extends BaseHtmlView
             'blocked'  => count(array_filter($data, static fn ($row) => (int) $row->blacklisted === 1)),
             'download' => (int) max(array_merge([0], array_map(static fn ($row) => (int) $row->downloaded, $data))),
             'pdf'      => $this->ticketFileExists($items->ordercode ?? 0, array_values(array_filter($data, static fn ($row) => (int) $row->refund_state < Refund::TICKET_INVALID))),
+            // Which payment and ticket actions apply, by the same rules as the list.
+            'actions'  => OrderActions::states([$ordercode])[$ordercode] ?? (object) ['open' => false, 'paid' => false, 'valid' => 0, 'created' => 0, 'sent' => 0],
         ];
 
         $this->addFormToolbar($status);
@@ -505,8 +508,9 @@ class HtmlView extends BaseHtmlView
 
     /**
      * The toolbar of an order. Only the actions that apply to the order's current state are
-     * offered: a paid order can't be marked as paid again, tickets can only be downloaded or
-     * resent once they exist.
+     * offered (see OrderActions): a paid order can't be marked as paid again, tickets can only
+     * be downloaded once they exist, sent as after payment until they all were, and resent
+     * once they were.
      *
      * @param   object  $status  See _displayForm().
      */
@@ -519,7 +523,7 @@ class HtmlView extends BaseHtmlView
         // Payment. Without the right to register payments a payment request remains (only for
         // an order that isn't paid and while online payments are on), and the invoice.
         $payment = AclGate::can('ticketstation.payment');
-        $request = in_array($status->paid, [0, 3], true) && Shop::paymentsOn();
+        $request = OrderActions::canRequestPayment($status->actions) && Shop::paymentsOn();
 
         $dropdown = $toolbar->dropdownButton('payment-group')
             ->text('COM_TICKETSTATION_BOXOFFICE_PAYMENT')
@@ -536,10 +540,15 @@ class HtmlView extends BaseHtmlView
                 ->icon('fa fa-share');
         }
 
-        if ($payment && $status->paid !== 1)
+        // Complete Order also finishes a paid order whose tickets weren't all created or sent.
+        if ($payment && OrderActions::canComplete($status->actions))
         {
             $childBar->standardButton('completeorder', 'COM_TICKETSTATION_TOOLBAR_FULL_PROCESS', 'completeorder')
                 ->icon('fa fa-cube');
+        }
+
+        if ($payment && OrderActions::canMarkPaid($status->actions))
+        {
             $childBar->standardButton('payment', 'COM_TICKETSTATION_BOXOFFICE_MARK_PAID', 'payment')
                 ->icon('fa fa-thumbs-up');
         }
@@ -581,12 +590,21 @@ class HtmlView extends BaseHtmlView
 
             if ($status->pdf)
             {
-                // Two mails: the one sent after payment (with the invoice when that is on), or
-                // the separate "resending" mail.
-                $childBar->standardButton('sendingticket', 'COM_TICKETSTATION_BOXOFFICE_SEND_TICKETS', 'sendingticket')
-                    ->icon('fa fa-envelope');
-                $childBar->standardButton('sendticketcopy', 'COM_TICKETSTATION_TOOLBAR_RESEND_TICKETS', 'sendticketcopy')
-                    ->icon('fa fa-paper-plane');
+                // Two mails: the one sent after payment (with the invoice when that is on), as
+                // long as not all tickets got it, or the separate "resending" mail once they
+                // were sent.
+                if (OrderActions::canSendTickets($status->actions))
+                {
+                    $childBar->standardButton('sendingticket', 'COM_TICKETSTATION_BOXOFFICE_SEND_TICKETS', 'sendingticket')
+                        ->icon('fa fa-envelope');
+                }
+
+                if ($status->actions->sent > 0)
+                {
+                    $childBar->standardButton('sendticketcopy', 'COM_TICKETSTATION_TOOLBAR_RESEND_TICKETS', 'sendticketcopy')
+                        ->icon('fa fa-paper-plane');
+                }
+
                 $childBar->standardButton('downloadtickets', 'COM_TICKETSTATION_TOOLBAR_DOWNLOAD_TICKETS', 'downloadtickets')
                     ->icon('fa fa-download');
                 $childBar->divider();

@@ -24,6 +24,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Price;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderActions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Xlsx;
@@ -132,7 +133,15 @@ class BoxofficeController extends BaseController {
 
         if ($tickets_left > 0) {
 
-            $this->processticket();
+            // The files of the tickets that are left are made again, when the order has them:
+            // an unpaid order gets no ticket files (see ticketsAllowed()).
+            $state = OrderActions::states([$ordercode])[$ordercode] ?? null;
+
+            if ($state && $state->paid && $state->created > 0)
+            {
+                $this->processticket();
+            }
+
             $this->setRedirect('index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode);
 
         } else {
@@ -223,13 +232,22 @@ class BoxofficeController extends BaseController {
 
         $model = $this->getModel('boxoffice');
 
-        if(!$model->fullprocessorder($cid))
+        // Refunded orders, and paid orders whose tickets were all created and sent, are done.
+        $skipped = OrderActions::skipped($cid, [OrderActions::class, 'canComplete']);
+        $cid     = array_values(array_diff($cid, $skipped));
+
+        if ($cid && !$model->fullprocessorder($cid))
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_ERROR_TICKETBOX'), 'error');
         }
-        else
+        elseif ($cid)
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_COMPLETED_ORDER'));
+        }
+
+        if ($skipped)
+        {
+            $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_BOXOFFICE_COMPLETE_SKIPPED', implode(', ', $skipped)), 'warning');
         }
 
         $this->setRedirect($link);
@@ -253,14 +271,23 @@ class BoxofficeController extends BaseController {
 
         $model = $this->getModel('boxoffice');
 
-        if(!$model->changePaymentState($cid, 1))
+        // Only Not Paid and Pending orders: a paid order is paid already, and a refunded one
+        // isn't set back to Paid this way.
+        $skipped = OrderActions::skipped($cid, [OrderActions::class, 'canMarkPaid']);
+        $cid     = array_values(array_diff($cid, $skipped));
+
+        if ($cid && !$model->changePaymentState($cid, 1))
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_ERROR_TICKETBOX'), 'error');
-            $this->setRedirect($link);
         }
-        else
+        elseif ($cid)
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_PAYMENTS_PROCESSED'));
+        }
+
+        if ($skipped)
+        {
+            $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_BOXOFFICE_MARK_PAID_SKIPPED', implode(', ', $skipped)), 'warning');
         }
 
         $this->setRedirect($link);
@@ -374,6 +401,24 @@ class BoxofficeController extends BaseController {
         $this->setRedirect($link);
     }
 
+    /**
+     * Whether an action of the order page applies to the order (see OrderActions). The toolbar
+     * only shows it when it does; this catches a page that was open while the order changed.
+     * When it doesn't, queues $message and a redirect back to the order.
+     */
+    private function orderAllows(int $ordercode, string $rule, string $message): bool
+    {
+        if (!OrderActions::skipped([$ordercode], [OrderActions::class, $rule]))
+        {
+            return true;
+        }
+
+        Factory::getApplication()->enqueueMessage(Text::sprintf($message, $ordercode), 'warning');
+        $this->setRedirect('index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode);
+
+        return false;
+    }
+
     function payment()
     {
 
@@ -382,6 +427,11 @@ class BoxofficeController extends BaseController {
 
         $ordercode 	= $jinput->get('ordercode', '0', 'int');
         $link = 'index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode;
+
+        if (!$this->orderAllows((int) $ordercode, 'canMarkPaid', 'COM_TICKETSTATION_BOXOFFICE_MARK_PAID_SKIPPED'))
+        {
+            return;
+        }
 
         $model = $this->getModel('boxoffice');
 
@@ -683,6 +733,11 @@ class BoxofficeController extends BaseController {
         $app       = Factory::getApplication();
         $ordercode = $app->getInput()->get('ordercode', 0, 'int');
 
+        if (!$this->orderAllows((int) $ordercode, 'canComplete', 'COM_TICKETSTATION_BOXOFFICE_COMPLETE_SKIPPED'))
+        {
+            return;
+        }
+
         if (!$this->getModel('boxoffice')->fullprocessorder([$ordercode]))
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_ERROR_TICKETBOX'), 'error');
@@ -704,6 +759,12 @@ class BoxofficeController extends BaseController {
         $app       = Factory::getApplication();
         $ordercode = $app->getInput()->get('ordercode', 0, 'int');
         $cid       = $this->input->get('cid', [], 'array');
+
+        // A new code makes the ticket files again, which only a paid order gets.
+        if (!$this->ticketsAllowed((int) $ordercode))
+        {
+            return;
+        }
 
         if (!$this->getModel('boxoffice')->renewTicketCodes($ordercode, $cid))
         {
