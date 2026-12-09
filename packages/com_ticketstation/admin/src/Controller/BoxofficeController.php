@@ -422,6 +422,33 @@ class BoxofficeController extends BaseController {
         $this->setRedirect($link);
     }
 
+    /**
+     * Whether the order is paid. Tickets of an unpaid order are refused at the door, so
+     * creating, resending or downloading them is only allowed once it is paid. When it isn't,
+     * queues a message and a redirect back to the order.
+     */
+    private function ticketsAllowed(int $ordercode): bool
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $paid = $db->setQuery(
+            $db->getQuery(true)
+                ->select('MIN(' . $db->quoteName('paid') . ' = 1)')
+                ->from($db->quoteName('#__ticketstation_orders'))
+                ->where($db->quoteName('ordercode') . ' = ' . $ordercode)
+        )->loadResult();
+
+        if ((int) $paid === 1)
+        {
+            return true;
+        }
+
+        Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_BOXOFFICE_TICKETS_NOT_PAID'), 'error');
+        $this->setRedirect('index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode);
+
+        return false;
+    }
+
     function processticket()
     {
 
@@ -429,6 +456,11 @@ class BoxofficeController extends BaseController {
         $jinput = $app->getInput();
 
         $ordercode 	= $jinput->get('ordercode', '0', 'int');
+
+        if (!$this->ticketsAllowed((int) $ordercode))
+        {
+            return;
+        }
 
         $model = $this->getModel('boxoffice');
         $link = 'index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode;
@@ -833,12 +865,11 @@ class BoxofficeController extends BaseController {
         $model = $this->getModel('boxoffice');
         $ordercode 	= $jinput->get('ordercode', '0', 'int');
 
-        //if(!$model->ticketprocessor([$ordercode]))
-        //{
-        //	$app->enqueueMessage(Text::_( 'COM_TICKETSTATION_ERROR_SENDING_ITEMS'), 'error');
-        //}
-        //else
-        //{
+        if (!$this->ticketsAllowed((int) $ordercode))
+        {
+            return;
+        }
+
         if(!$model->reSendTickets($ordercode))
         {
             $app->enqueueMessage(Text::_( 'COM_TICKETSTATION_ERROR_SENDING_ITEMS'), 'error');
@@ -847,7 +878,6 @@ class BoxofficeController extends BaseController {
         {
             $app->enqueueMessage(Text::_( 'COM_TICKETSTATION_TICKET_COPIES_SENT'));
         }
-        //}
 
         $this->setRedirect('index.php?option=com_ticketstation&controller=boxoffice&task=edit&cid=' . $ordercode);
     }
@@ -1020,6 +1050,11 @@ class BoxofficeController extends BaseController {
         $app = Factory::getApplication();
         $jinput = $app->getInput();
         $ordercode = $jinput->get('ordercode', '0', 'int');
+
+        if (!$this->ticketsAllowed((int) $ordercode))
+        {
+            return;
+        }
 
         // Get orderid's from the database.
         $db = Factory::getContainer()->get('DatabaseDriver');

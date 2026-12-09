@@ -565,35 +565,35 @@ class HtmlView extends BaseHtmlView
         $childBar->standardButton('sendinvoice', 'COM_TICKETSTATION_TOOLBAR_SEND_INVOICE', 'sendinvoice')
             ->icon('fa fa-file-alt');
 
-        // Tickets: what is used most first; making the files again is the exception.
-        $dropdown = $toolbar->dropdownButton('tickets-group')
-            ->text('COM_TICKETSTATION_BOXOFFICE_TICKETS')
-            ->toggleSplit(false)
-            ->icon('fa fa-ticket-alt')
-            ->buttonClass('btn btn-action');
-
-        $childBar = $dropdown->getChildToolbar();
-
-        if ($status->pdf)
+        // Tickets: only for a paid order, as the scanner only accepts tickets of paid orders.
+        // What is used most first; making the files again is the exception.
+        if ($status->paid === 1)
         {
-            // Two mails: the one sent after payment (with the invoice when that is on), or the
-            // separate "resending" mail. The first is only for a paid order, as in the list.
-            if ($status->paid === 1)
+            $dropdown = $toolbar->dropdownButton('tickets-group')
+                ->text('COM_TICKETSTATION_BOXOFFICE_TICKETS')
+                ->toggleSplit(false)
+                ->icon('fa fa-ticket-alt')
+                ->buttonClass('btn btn-action');
+
+            $childBar = $dropdown->getChildToolbar();
+
+            if ($status->pdf)
             {
+                // Two mails: the one sent after payment (with the invoice when that is on), or
+                // the separate "resending" mail.
                 $childBar->standardButton('sendingticket', 'COM_TICKETSTATION_BOXOFFICE_SEND_TICKETS', 'sendingticket')
                     ->icon('fa fa-envelope');
+                $childBar->standardButton('sendticketcopy', 'COM_TICKETSTATION_TOOLBAR_RESEND_TICKETS', 'sendticketcopy')
+                    ->icon('fa fa-paper-plane');
+                $childBar->standardButton('downloadtickets', 'COM_TICKETSTATION_TOOLBAR_DOWNLOAD_TICKETS', 'downloadtickets')
+                    ->icon('fa fa-download');
+                $childBar->divider();
             }
 
-            $childBar->standardButton('sendticketcopy', 'COM_TICKETSTATION_TOOLBAR_RESEND_TICKETS', 'sendticketcopy')
-                ->icon('fa fa-paper-plane');
-            $childBar->standardButton('downloadtickets', 'COM_TICKETSTATION_TOOLBAR_DOWNLOAD_TICKETS', 'downloadtickets')
-                ->icon('fa fa-download');
-            $childBar->divider();
+            // The tickets keep their QR codes, so this is safe for tickets already sent.
+            $childBar->standardButton('processticket', 'COM_TICKETSTATION_TOOLBAR_CREATE_TICKETS', 'processticket')
+                ->icon('fa fa-file-pdf');
         }
-
-        // The tickets keep their QR codes, so this is safe for tickets already sent.
-        $childBar->standardButton('processticket', 'COM_TICKETSTATION_TOOLBAR_CREATE_TICKETS', 'processticket')
-            ->icon('fa fa-file-pdf');
 
         // The order itself: only useful while it is unpaid or pending, the orders the cleanup removes.
         if ($status->keep === 1)
