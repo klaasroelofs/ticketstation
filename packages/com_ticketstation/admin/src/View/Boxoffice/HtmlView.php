@@ -335,7 +335,8 @@ class HtmlView extends BaseHtmlView
             'ordercode'  => $ordercode,
             'refundable' => $refunded < $paidAmount - 0.004,
             'paid'     => (int) ($items->paid ?? 0),
-            'keep'     => (int) ($items->keep ?? 0),
+            // Kept only means something while the order is Not Paid or Pending.
+            'keep'     => (int) ($items->keep ?? 0) === 1 && in_array((int) ($items->paid ?? 0), [0, 3], true) ? 1 : 0,
             'tickets'  => count($data),
             'created'  => count(array_filter($data, static fn ($row) => (int) $row->pdfcreated === 1)),
             'sent'     => count(array_filter($data, static fn ($row) => (int) $row->pdfsent === 1)),

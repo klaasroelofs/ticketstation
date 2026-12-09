@@ -1003,13 +1003,23 @@ class BoxofficeController extends BaseController {
 
         $keep = $this->getTask() === 'keep' ? 1 : 0;
 
-        if (!$this->getModel('boxoffice')->keep($cid, $keep))
+        $model = $this->getModel('boxoffice');
+
+        if (!$model->keep($cid, $keep))
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_ERROR_TICKETBOX'), 'error');
         }
         else
         {
-            $app->enqueueMessage(Text::_($keep ? 'COM_TICKETSTATION_BOXOFFICE_KEPT' : 'COM_TICKETSTATION_BOXOFFICE_KEEP_REMOVED'));
+            if (count($model->skippedKeep) < count($cid))
+            {
+                $app->enqueueMessage(Text::_($keep ? 'COM_TICKETSTATION_BOXOFFICE_KEPT' : 'COM_TICKETSTATION_BOXOFFICE_KEEP_REMOVED'));
+            }
+
+            if ($model->skippedKeep)
+            {
+                $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_BOXOFFICE_KEEP_SKIPPED', implode(', ', $model->skippedKeep)), 'warning');
+            }
         }
 
         $this->setRedirect($link);

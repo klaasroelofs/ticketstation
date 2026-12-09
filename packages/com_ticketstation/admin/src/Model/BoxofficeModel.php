@@ -134,6 +134,23 @@ class BoxofficeModel extends ListModel
      */
     public $skippedTicketMails = [];
 
+    /**
+     * Ordercodes keep() left alone because they are paid or refunded: the automatic cleanup
+     * never removes those, so Keep doesn't apply.
+     *
+     * @var int[]
+     */
+    public $skippedKeep = [];
+
+    /**
+     * SQL for a ticket row that is effectively kept: marked as kept and still Not Paid or
+     * Pending. A paid order may carry the mark from before it was paid; it means nothing then.
+     */
+    private static function keptSql($db): string
+    {
+        return '(' . $db->quoteName('a.keep') . ' = 1 AND ' . $db->quoteName('a.paid') . ' IN (0, 3))';
+    }
+
     function __construct()
     {
 
@@ -688,7 +705,7 @@ class BoxofficeModel extends ListModel
 
         if ($keep === 1 || $keep === 2)
         {
-            $query->having('MAX(' . $db->quoteName('a.keep') . ') ' . ($keep === 1 ? '= 1' : '= 0'));
+            $query->having('MAX(' . self::keptSql($db) . ') ' . ($keep === 1 ? '= 1' : '= 0'));
         }
 
         $discount = (int) $this->getState('filter.discount');
@@ -831,7 +848,7 @@ class BoxofficeModel extends ListModel
                 'SUM(COALESCE(a.pdfcreated, 0) = 1) AS created_tickets',
                 'SUM(COALESCE(a.pdfsent, 0) = 1) AS sent_tickets',
                 'MAX(COALESCE(a.downloaded, 0)) AS downloaded',
-                'MAX(a.keep) AS keep',
+                'MAX(' . self::keptSql($db) . ') AS keep',
                 'SUM(a.price) AS tickets_amount',
                 ($line !== '' ? 'SUM(' . $line . ')' : 'NULL') . ' AS matching_tickets',
             ])
@@ -1842,6 +1859,27 @@ class BoxofficeModel extends ListModel
 
         $keep = $keep ? 1 : 0;
         $db   = Factory::getContainer()->get('DatabaseDriver');
+
+        // Keep only matters for Not Paid and Pending orders, the ones the cleanup removes:
+        // paid and refunded orders are left alone and reported.
+        $this->skippedKeep = [];
+
+        if ($keep === 1)
+        {
+            $this->skippedKeep = array_map('intval', $db->setQuery($db->getQuery(true)
+                ->select('DISTINCT ' . $db->quoteName('ordercode'))
+                ->from($db->quoteName('#__ticketstation_orders'))
+                ->whereIn($db->quoteName('ordercode'), $cid)
+                ->whereNotIn($db->quoteName('paid'), [0, 3]))
+                ->loadColumn());
+
+            $cid = array_values(array_diff($cid, $this->skippedKeep));
+
+            if (!$cid)
+            {
+                return true;
+            }
+        }
 
         $changed = $db->setQuery($db->getQuery(true)
             ->select('DISTINCT ' . $db->quoteName('ordercode'))
