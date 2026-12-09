@@ -18,6 +18,7 @@ use Joomla\CMS\Router\Route;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ordercode;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\WaitingList;
 
 /**
  * Ticketstation Validate Controller
@@ -49,7 +50,7 @@ class ValidateController extends BaseController
         $decoded   = base64_decode($order);
         $parts     = explode('=', $decoded);
 
-        if ( ! isset($parts[1]))
+        if ( ! isset($parts[1]) || $parts[1] === '')
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_INVALID_ORDER'), 'error');
             $this->setRedirect(Route::_('index.php?option=com_ticketstation&view=upcoming' . ($itemid ? '&Itemid=' . $itemid : '')));
@@ -58,7 +59,7 @@ class ValidateController extends BaseController
         }
 
         $token = $parts[1];
-        $waitinglist = new Waitinglist;
+        $waitinglist = new WaitingList;
 
         if ( ! $waitinglist->confirmByToken($token))
         {
@@ -101,7 +102,7 @@ class ValidateController extends BaseController
         $decoded   = base64_decode($paylater);
         $parts     = explode('=', $decoded);
 
-        if ( ! isset($parts[1]))
+        if ( ! isset($parts[1]) || $parts[1] === '')
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_INVALID_ORDER'), 'error');
             $this->setRedirect(Route::_('index.php?option=com_ticketstation&view=upcoming' . ($itemid ? '&Itemid=' . $itemid : '')));

@@ -68,8 +68,8 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                             <td class="text-center"><?php echo $checked; ?></td>
                             <td class="d-none d-lg-table-cell"><?php echo $row->clientid; ?></td>
                             <td><a href="<?php echo $link; ?>"><?php echo $this->escape($row->name); ?></a></td>
-                            <td class="small d-none d-lg-table-cell"><?php echo $row->phonenumber; ?></td>
-                            <td class="small d-none d-md-table-cell"><?php echo $row->emailaddress; ?></td>
+                            <td class="small d-none d-lg-table-cell"><?php echo $this->escape($row->phonenumber); ?></td>
+                            <td class="small d-none d-md-table-cell"><?php echo $this->escape($row->emailaddress); ?></td>
                         </tr>
                     <?php } ?>
                 </table>
