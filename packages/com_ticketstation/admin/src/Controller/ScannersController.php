@@ -40,7 +40,6 @@ class ScannersController extends BaseController
         parent::__construct($config, $factory, $app, $input);
 
         $this->registerTask( 'add' , 'edit' );
-        $this->registerTask('unpublish','publish');
         //$this->registerTask('apply','save' );
     }
 
