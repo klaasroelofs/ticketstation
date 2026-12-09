@@ -131,6 +131,9 @@ class CheckoutModel extends BaseDatabaseModel
     {
         $table = $this->getTable('checkout');
 
+        // Always a new customer: with a clientid the table would update an existing one instead.
+        unset($data['clientid']);
+
         // Bind the data.
         if (!$table->bind($data)) {
             Factory::getApplication()->enqueueMessage('Bind failed', 'error');

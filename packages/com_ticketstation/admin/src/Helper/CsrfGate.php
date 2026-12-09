@@ -38,7 +38,7 @@ class CsrfGate
     private const ADMIN_EXEMPT = [
         'display'          => ['display'],
         'controlpanel'     => ['main', 'quickicon', 'door'],
-        'invoices'         => ['display', 'controlpanel'],
+        'invoices'         => ['display', 'controlpanel', 'download'],
         'coupon'           => ['display', 'cancel', 'controlpanel'],
         'payments'         => ['main', 'cancel'],
         'scanners'         => ['display', 'edit', 'cancel', 'controlpanel'],

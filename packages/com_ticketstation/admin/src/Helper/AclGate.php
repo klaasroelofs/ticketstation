@@ -274,6 +274,8 @@ class AclGate
         ],
         'invoices' => [
             ''             => self::FINANCE,
+            // The Box Office order screen links to the order's invoice too.
+            'download'     => [self::FINANCE, self::BOXOFFICE],
             'controlpanel' => self::MANAGE,
         ],
         'scanners' => [

@@ -58,6 +58,9 @@ class OrderModel extends BaseDatabaseModel
             $data['validation_token'] = bin2hex(random_bytes(32));
         }
 
+        // Always a new row: with an orderid the table would update an existing order instead.
+        unset($data['orderid']);
+
         // Bind the data.
         if (!$table->bind($data)) {
             Factory::getApplication()->enqueueMessage('Bind failed', 'error');

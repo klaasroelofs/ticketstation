@@ -423,8 +423,7 @@ class HtmlView extends BaseHtmlView
 
         $this->invoice       = $invoice;
         $this->invoiceNumber = $invoice ? (new Invoice)->getInvoiceNumber($invoice, $config->invoice_prefix) : '';
-        $this->invoiceFile   = $invoice ? (new Invoice)->getPdfFilename($invoice) : '';
-        $this->history       = $this->get('history');
+        $this->history      = $this->get('history');
         $this->refunds       = $refunds;
 
         // orderid => the treatment that waits until Mollie has processed its refund.

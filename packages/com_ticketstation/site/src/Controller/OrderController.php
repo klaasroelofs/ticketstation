@@ -168,20 +168,22 @@ class OrderController extends BaseController
             $this->showMessage('ts-alert ts-alert--danger', Text::_('COM_TICKETSTATION_EVENT_SOLD_OUT'));
         }
 
-        $post  = Factory::getApplication()->getInput()->post->getArray();
-        //$model = $this->getModel('order');
         $models = new OrderModel();
 
-        $post['vat']                 = $pricing['vat_amount'];
-        $post['price_excluding_vat'] = $pricing['price_excluding_vat'];
-        $post['vat_percentage']      = $pricing['vat_percentage'];
-        $post['requires_seat']       = $this->checkSeatRequirement($config, $tickets);
-        $post['price']               = $tickets->ticketprice;
-        $post['orderdate']           = date('Y-m-d H:i:s', time());
-        $post['ipaddress']           = $_SERVER['REMOTE_ADDR'];
-        $post['ordercode']           = $this->ordercode;
-        $post['ticketid']            = $this->id;
-        $post['eventid']             = $this->eventid;
+        // Only these fields, never the posted form: the order table also holds orderid, paid,
+        // barcode and the like, and a posted orderid would overwrite another customer's row.
+        $post = [
+            'vat'                 => $pricing['vat_amount'],
+            'price_excluding_vat' => $pricing['price_excluding_vat'],
+            'vat_percentage'      => $pricing['vat_percentage'],
+            'requires_seat'       => $this->checkSeatRequirement($config, $tickets),
+            'price'               => $tickets->ticketprice,
+            'orderdate'           => date('Y-m-d H:i:s', time()),
+            'ipaddress'           => $_SERVER['REMOTE_ADDR'],
+            'ordercode'           => $this->ordercode,
+            'ticketid'            => $this->id,
+            'eventid'             => (int) $tickets->eventid,
+        ];
 
         // Saving the order rows, all or nothing, while the capacity still allows it; another
         // customer may have taken the last tickets since the check above.

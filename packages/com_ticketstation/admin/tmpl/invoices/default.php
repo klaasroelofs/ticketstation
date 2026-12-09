@@ -85,7 +85,7 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                                 <?php } ?>
                             </td>
                             <td class="d-none d-md-table-cell text-center">
-                                <a class="btn btn-sm btn-secondary" target="blank" href="<?php echo Uri::root() . 'administrator/components/com_ticketstation/invoices/' . (new Invoice)->getPdfFilename($row); ?>">
+                                <a class="btn btn-sm btn-secondary" target="blank" href="<?php echo Uri::base() . 'index.php?option=com_ticketstation&amp;controller=invoices&amp;task=download&amp;id=' . (int) $row->invoiceid; ?>">
                                     <span class="fa fa-download"></span>
                                 </a>
                             </td>

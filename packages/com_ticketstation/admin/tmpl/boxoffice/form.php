@@ -170,7 +170,7 @@ $progress = function (int $done) use ($status) {
                         <th scope="row" class="fw-normal"><?= Text::_('COM_TICKETSTATION_BOXOFFICE_INVOICE') ?></th>
                         <td>
                             <?php if ($this->invoice) { ?>
-                                <a href="<?= Uri::root() . 'administrator/components/com_ticketstation/invoices/' . $this->escape($this->invoiceFile); ?>" target="blank"><?= $this->escape($this->invoiceNumber); ?></a>
+                                <a href="<?= Uri::base() . 'index.php?option=com_ticketstation&amp;controller=invoices&amp;task=download&amp;id=' . (int) $this->invoice->invoiceid; ?>" target="blank"><?= $this->escape($this->invoiceNumber); ?></a>
                                 <?php if ((int) $this->invoice->sent === 1) { ?>
                                     <span class="badge bg-success"><?= Text::_('COM_TICKETSTATION_SENT'); ?></span>
                                 <?php } else { ?>

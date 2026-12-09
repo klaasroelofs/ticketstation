@@ -1,0 +1,11 @@
+# Deny direct web access to invoice PDFs. Their names are the invoice numbers, which run
+# one after the other and so are easy to guess, and they hold the customer's name and
+# address. The backend serves them through the Invoices "download" task instead.
+
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

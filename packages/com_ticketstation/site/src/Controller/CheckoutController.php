@@ -161,13 +161,6 @@ class CheckoutController extends BaseController
         $app->setUserState(self::STATE_DATA, null);
         $app->setUserState(self::STATE_ERRORS, null);
 
-
-        $post   = $jinput->post->getArray();
-
-
-        // Connecting the model.
-        $model = $this->getModel('checkout');
-
         // Check if mailaddress exists
         $emailaddress = $jinput->get('emailaddress', '', 'string');
 
@@ -185,14 +178,14 @@ class CheckoutController extends BaseController
 
         if ($clientid == '')
         {
-
-            $post['name']	   		= $jinput->get('name', '', 'string');
-            $post['emailaddress']   = $emailaddress;
-            $post['ipaddress'] 		= $_SERVER['REMOTE_ADDR'];
-
-            //$model->store($post);
-
-            $models->store($post);
+            // Only these fields, never the posted form: a posted clientid would overwrite another
+            // customer. The other details are filled in by the update below.
+            $models->store([
+                'name'         => $jinput->get('name', '', 'string'),
+                'emailaddress' => $emailaddress,
+                'phonenumber'  => '',
+                'ipaddress'    => $_SERVER['REMOTE_ADDR'],
+            ]);
 
             $clientid = $models->getClientid();
         }
