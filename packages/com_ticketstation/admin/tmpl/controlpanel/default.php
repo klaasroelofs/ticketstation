@@ -504,9 +504,9 @@ $sum28     = array_sum(array_column($this->dailySales, 'tickets'));
                                 <span class="fa fa-star" aria-hidden="true"></span>
                                 <?= Text::_('COM_TICKETSTATION_CPANEL_REVIEW_BUTTON') ?>
                             </a>
-                            <a href="https://ko-fi.com/klaasroelofs"
+                            <a href="https://github.com/sponsors/klaasroelofs"
                                class="btn btn-success" target="blank" rel="noopener noreferrer">
-                                <span class="fa fa-mug-hot" aria-hidden="true"></span>
+                                <span class="fa fa-hand-holding-heart" aria-hidden="true"></span>
                                 <?= Text::_('COM_TICKETSTATION_DONATE') ?>
                             </a>
                         </div>
