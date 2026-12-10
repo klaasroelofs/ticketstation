@@ -144,6 +144,12 @@ class CouponController extends FormController
         if ($model->store($data)) {
             $message = Text::_('COM_TICKETSTATION_COUPON_SAVED');
 
+            // A shared early access code can be guessed when it is short (the brake on attempts
+            // helps, but MEMBERS is the first thing anyone tries).
+            if ($data['early_access'] && !$unique && strlen((string) $data['coupon_code']) < 8) {
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_EARLY_ACCESS_SHORT_CODE'), 'warning');
+            }
+
             // A new coupon with unique codes gets its codes right away.
             if ($unique && !$stored) {
                 $made = CouponCodes::generate((int) $model->getCouponID(), $count);

@@ -25,7 +25,7 @@
         <field
                 name="parent"
                 type="sql"
-                query="SELECT ticketid, concat('-- ', ticketname) AS name FROM #__ticketstation_tickets WHERE published = 1 AND parent = 0"
+                query="SELECT t.ticketid, CONCAT('-- ', t.ticketname, ' (', IFNULL(e.eventname, '-'), ')') AS name FROM #__ticketstation_tickets AS t LEFT JOIN #__ticketstation_events AS e ON e.eventid = t.eventid WHERE t.parent = 0 ORDER BY e.eventdate DESC, t.ticketname"
                 key_field="ticketid"
                 value_field="name"
                 label="COM_TICKETSTATION_CHILD"

@@ -119,7 +119,11 @@ class CheckoutController extends BaseController
             // on the ticket list.
             if ($found && (int) $found->early_access === 1 && EarlyAccess::code() === '')
             {
-                EarlyAccess::enter((string) $couponcode);
+                if (EarlyAccess::enter((string) $couponcode) === '')
+                {
+                    // Even when the code doesn't fit the basket, say what it did do.
+                    $app->enqueueMessage(Text::_('COM_TICKETSTATION_EARLY_ACCESS_ON'), 'info');
+                }
             }
         }
 

@@ -336,6 +336,45 @@ class Coupon
     }
 
     /**
+     * Takes the coupon off an order that hasn't been paid yet: no coupon in its totals and no
+     * discount on its rows, with the VAT worked out again over the full price.
+     */
+    public static function remove(int $ordercode): void
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->update($db->quoteName('#__ticketstation_ordertotals'))
+            ->set([
+                $db->quoteName('coupon') . ' = NULL',
+                $db->quoteName('discount_type') . ' = NULL',
+                $db->quoteName('discount_amount') . ' = NULL',
+                $db->quoteName('coupon_tickets') . ' = NULL',
+            ])
+            ->where($db->quoteName('ordercode') . ' = ' . $db->quote((string) $ordercode)));
+        $db->execute();
+
+        $db->setQuery($db->getQuery(true)
+            ->select(['orderid', 'price', 'vat_percentage'])
+            ->from($db->quoteName('#__ticketstation_orders'))
+            ->where($db->quoteName('ordercode') . ' = ' . $ordercode));
+
+        foreach ($db->loadObjectList() as $row)
+        {
+            $vat = (new Amount)->calculateVatFromPrice((float) $row->price, (float) $row->vat_percentage);
+
+            $db->setQuery($db->getQuery(true)
+                ->update($db->quoteName('#__ticketstation_orders'))
+                ->set([
+                    $db->quoteName('discount') . ' = 0',
+                    $db->quoteName('vat') . ' = ' . (float) $vat['vat_amount'],
+                ])
+                ->where($db->quoteName('orderid') . ' = ' . (int) $row->orderid));
+            $db->execute();
+        }
+    }
+
+    /**
      * The ticket ids in a list as kept with a coupon or an order ("12,14"); empty for a coupon
      * that counts for the whole order.
      *

@@ -153,7 +153,8 @@ class SeatplanSettings
     }
 
     /**
-     * The price categories a free seat of this chart can be sold in: the published child
+     * The price categories a free seat of this chart can be sold in: the published (or early
+     * access) child
      * tickets of the owner that have no seats of their own, most expensive first. Empty when
      * there are none, in which case a free seat sells the owner ticket itself.
      */
@@ -170,7 +171,9 @@ class SeatplanSettings
             ->select(['t.ticketid', 't.ticketname', 't.ticketprice'])
             ->from($db->quoteName('#__ticketstation_tickets', 't'))
             ->where($db->quoteName('t.parent') . ' = ' . $ownerId)
-            ->where($db->quoteName('t.published') . ' = 1')
+            // Published, or opened up by the visitor's early access code (never in the backend,
+            // where there is no code)
+            ->where('(' . $db->quoteName('t.published') . ' = 1 OR ' . EarlyAccess::sql('t.ticketid') . ')')
             ->where('NOT EXISTS (' . $sections . ')')
             ->order($db->quoteName('t.ticketprice') . ' DESC');
 

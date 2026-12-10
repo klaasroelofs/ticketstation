@@ -32,11 +32,11 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <div class="row">
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
-                <?php $filtersOn = ListControls::anyOn([$this->filters['state'], $this->filters['validity']]); ?>
+                <?php $filtersOn = ListControls::anyOn([$this->filters['state'], $this->filters['validity'], $this->filters['kind']]); ?>
                 <?= ListControls::bar([
                     'search'            => $this->filters['search'],
                     'searchDescription' => 'COM_TICKETSTATION_COUPONS_SEARCH_DESC',
-                    'filters'           => [$this->lists['state'], $this->lists['validity']],
+                    'filters'           => [$this->lists['state'], $this->lists['validity'], $this->lists['kind']],
                     'active'            => $filtersOn,
                     'ordering'          => $this->lists['ordering'],
                     'limit'             => $this->lists['limit'],

@@ -63,6 +63,10 @@ class CouponExport
                 ? (float) $coupon->coupon_discount . '%'
                 : ($format === 'xlsx' ? (float) $coupon->coupon_discount : Price::plain($coupon->coupon_discount)));
 
+            // Early access: from when the code gives access (right away without a start)
+            $earlyFrom = (int) ($coupon->early_access ?? 0) !== 1 ? ''
+                : (!empty($coupon->access_from) ? Date::display($coupon->access_from, $dateTime) : Text::_('COM_TICKETSTATION_COUPON_EXPORT_EARLY_NOW'));
+
             foreach (self::codes($coupon) as $code)
             {
                 $used = (int) $code->used;
@@ -102,6 +106,7 @@ class CouponExport
                     $coupon->coupon_name,
                     $discount,
                     $coupon->coupon_valid_to ? Date::display($coupon->coupon_valid_to, $config->dateformat ?: 'd-m-Y') : '',
+                    $earlyFrom,
                     $names[(int) $coupon->coupon_id],
                     $format === 'xlsx' ? $used : (string) $used,
                     $perCode > 0 ? ($format === 'xlsx' ? $perCode : (string) $perCode) : Text::_('COM_TICKETSTATION_UNLIMITED'),
@@ -117,6 +122,7 @@ class CouponExport
             Text::_('COM_TICKETSTATION_COUPON_NAME'),
             Text::_('COM_TICKETSTATION_COUPON_DISCOUNT'),
             Text::_('COM_TICKETSTATION_COUPON_EXPIRATION'),
+            Text::_('COM_TICKETSTATION_COUPON_EXPORT_EARLY_FROM'),
             Text::_('COM_TICKETSTATION_COUPON_EXPORT_VALID_FOR'),
             Text::_('COM_TICKETSTATION_COUPON_EXPORT_USED'),
             Text::_('COM_TICKETSTATION_COUPON_EXPORT_PER_CODE'),

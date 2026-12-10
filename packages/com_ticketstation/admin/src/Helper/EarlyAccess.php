@@ -119,6 +119,28 @@ final class EarlyAccess
     }
 
     /**
+     * The current early access coupons that open up a ticket (published, not expired), for the
+     * note on Ticket edit: why an unpublished ticket is sold all the same.
+     *
+     * @return  object[]  coupon_id, coupon_name, access_from
+     */
+    public static function couponsFor(int $ticketid): array
+    {
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select('*')
+            ->from($db->quoteName('#__ticketstation_coupons'))
+            ->where($db->quoteName('published') . ' = 1')
+            ->where($db->quoteName('early_access') . ' = 1')
+            ->where('(' . $db->quoteName('coupon_valid_to') . ' IS NULL OR ' . $db->quoteName('coupon_valid_to') . ' >= ' . $db->quote(Date::localNow('Y-m-d')) . ')')
+            ->order($db->quoteName('coupon_name'));
+
+        $db->setQuery($query);
+
+        return array_values(array_filter($db->loadObjectList(), fn ($coupon) => in_array($ticketid, self::openTickets($coupon), true)));
+    }
+
+    /**
      * A page with tickets the code opens up is for this visitor only: no browser or proxy may
      * keep it. Joomla's page cache is switched off by the system plugin (onPageCacheSetCaching),
      * which has to decide before the component runs.
@@ -139,8 +161,47 @@ final class EarlyAccess
      */
     public static function forget(): void
     {
-        Factory::getApplication()->getSession()->clear(self::SESSION);
+        $session   = Factory::getApplication()->getSession();
+        $code      = self::code();
+        $ordercode = (int) $session->get('ordercode');
+
+        $session->clear(self::SESSION);
         self::reset();
+
+        if ($code !== '' && $ordercode > 0)
+        {
+            self::release($ordercode, $code);
+        }
+    }
+
+    /**
+     * The code leaves the basket as well, so another code can be used there. Not while the
+     * basket holds a ticket that is only on sale through the code: that one was bought with it.
+     */
+    private static function release(int $ordercode, string $code): void
+    {
+        $coupon = OrderTotals::coupon($ordercode);
+
+        if (!$coupon || Coupon::normalise((string) $coupon->coupon) !== Coupon::normalise($code))
+        {
+            return;
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+        $db->setQuery($db->getQuery(true)
+            ->select('DISTINCT ' . $db->quoteName('ticketid'))
+            ->from($db->quoteName('#__ticketstation_orders'))
+            ->where($db->quoteName('ordercode') . ' = ' . $ordercode));
+
+        foreach ($db->loadColumn() as $ticketid)
+        {
+            if (!self::onSale((int) $ticketid))
+            {
+                return;
+            }
+        }
+
+        Coupon::remove($ordercode);
     }
 
     /**
@@ -459,7 +520,21 @@ final class EarlyAccess
             return [];
         }
 
-        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        // A variant chosen on its own (only "Adult") opens up its parent as well: the ticket page
+        // and the seat chart belong to the parent. The page then offers only the variants the
+        // code opens up (and those on sale for everyone).
+        $parents = $db->setQuery(
+            $db->getQuery(true)
+                ->select('DISTINCT ' . $db->quoteName('parent'))
+                ->from($db->quoteName('#__ticketstation_tickets'))
+                ->whereIn($db->quoteName('ticketid'), $ids)
+                ->where($db->quoteName('parent') . ' > 0')
+        )->loadColumn();
+
+        $ids = array_values(array_unique(array_merge($ids, array_map('intval', $parents))));
+
         $now   = $db->quote(Date::localNow());
         $query = $db->getQuery(true)
             ->select($db->quoteName('ticketid'))

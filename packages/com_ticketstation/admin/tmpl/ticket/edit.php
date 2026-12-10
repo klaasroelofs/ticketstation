@@ -12,6 +12,9 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -99,6 +102,23 @@ if(isset($this->item->ticketid))
                     <?= $this->form->renderFieldset('ticket_details_2'); ?>
                 </div>
                 <div class="col-md-6">
+                    <?php
+                    // Why a ticket that is not published is sold all the same: an early access coupon opens it up
+                    $earlyCoupons = empty($this->item->ticketid) || (int) $this->item->published === 1 ? [] : EarlyAccess::couponsFor((int) $this->item->ticketid);
+
+                    if ($earlyCoupons) {
+                        $dateformat = (new Config)->getPartialConfig(['dateformat'])->dateformat;
+                        $earlyLinks = array_map(function ($coupon) use ($dateformat) {
+                            $link = '<a href="' . Route::_('index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . (int) $coupon->coupon_id) . '">' . $this->escape($coupon->coupon_name) . '</a>';
+
+                            return empty($coupon->access_from) ? $link
+                                : Text::sprintf('COM_TICKETSTATION_TICKET_EARLY_ACCESS_FROM', $link, Date::display($coupon->access_from, $dateformat . ' H:i'));
+                        }, $earlyCoupons);
+                        ?>
+                        <div class="alert alert-info">
+                            <?= Text::sprintf('COM_TICKETSTATION_TICKET_EARLY_ACCESS', implode(', ', $earlyLinks)); ?>
+                        </div>
+                    <?php } ?>
                     <?= $this->form->renderFieldset('ticket_details_3'); ?>
                 </div>
             </div>

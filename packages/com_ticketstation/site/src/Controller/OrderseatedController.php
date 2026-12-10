@@ -323,6 +323,15 @@ class OrderseatedController extends BaseController {
 
         $ticketid = SeatplanSettings::ticketForSeat($item);
 
+        ## A chart that is only open through an early access code for some of its variants (only
+        ## "Adult" chosen in the coupon): a seat of a section with a variant of its own that the
+        ## code does not open up (the balcony) is not for sale.
+        if ($ticketid !== (int) SeatplanSettings::owner($item) && EarlyAccess::onlyThrough(SeatplanSettings::owner($item)) && !Shop::sells($ticketid)) {
+            $arr = array('error' => '1', 'msg' => Text::_( 'COM_TICKETSTATION_TICKET_NOT_AVAILABLE' ), 'id' => $id);
+            echo json_encode($arr);
+            exit();
+        }
+
         $sql = 'SELECT eventid, ticketprice, vat_percentage
 				FROM #__ticketstation_tickets
 				WHERE ticketid = '.$ticketid;

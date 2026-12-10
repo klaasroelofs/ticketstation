@@ -38,6 +38,7 @@ class CouponsModel extends BaseDatabaseModel
             'search'   => ['searchbox', '', 'string'],
             'state'    => ['filter_state', '', 'string'],
             'validity' => ['filter_validity', '', 'cmd'],
+            'kind'     => ['filter_kind', '', 'cmd'],
         ], [
             'coupon_id'       => 'c.coupon_id',
             'coupon_name'     => 'c.coupon_name',
@@ -66,6 +67,7 @@ class CouponsModel extends BaseDatabaseModel
         $search   = (string) $this->getState('filter.search');
         $state    = (string) $this->getState('filter.state');
         $validity = (string) $this->getState('filter.validity');
+        $kind     = (string) $this->getState('filter.kind');
 
         if ($search !== '')
         {
@@ -91,6 +93,12 @@ class CouponsModel extends BaseDatabaseModel
 
             $query->where($validity === 'valid' ? $usable : 'NOT ' . $usable)
                 ->bind(':today', $today);
+        }
+
+        // Early access coupons, or the plain discount coupons
+        if ($kind === 'early' || $kind === 'discount')
+        {
+            $query->where($db->quoteName('c.early_access') . ($kind === 'early' ? ' = 1' : ' = 0'));
         }
 
         return $query;

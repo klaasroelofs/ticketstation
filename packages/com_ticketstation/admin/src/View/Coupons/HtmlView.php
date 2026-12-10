@@ -108,6 +108,7 @@ class HtmlView extends BaseHtmlView
             'search'   => (string) $model->getState('filter.search'),
             'state'    => (string) $model->getState('filter.state'),
             'validity' => (string) $model->getState('filter.validity'),
+            'kind'     => (string) $model->getState('filter.kind'),
         ];
 
         $this->ordering  = (string) $model->getState('list.ordering');
@@ -122,6 +123,10 @@ class HtmlView extends BaseHtmlView
                 'valid'   => Text::_('COM_TICKETSTATION_COUPONS_FILTER_VALID'),
                 'expired' => Text::_('COM_TICKETSTATION_COUPONS_FILTER_EXPIRED'),
             ], $this->filters['validity']),
+            'kind'     => ListControls::filter('filter_kind', 'COM_TICKETSTATION_COUPONS_FILTER_KIND', [
+                'early'    => Text::_('COM_TICKETSTATION_COUPONS_FILTER_EARLY'),
+                'discount' => Text::_('COM_TICKETSTATION_COUPONS_FILTER_DISCOUNT'),
+            ], $this->filters['kind']),
             'ordering' => ListControls::ordering([
                 'coupon_name'     => 'COM_TICKETSTATION_COUPON_NAME',
                 'coupon_code'     => 'COM_TICKETSTATION_COUPON_CODE',
