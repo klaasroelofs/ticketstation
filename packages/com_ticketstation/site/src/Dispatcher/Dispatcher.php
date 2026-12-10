@@ -14,7 +14,9 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Dispatcher\ComponentDispatcher;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Session\Session;
+use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\CsrfGate;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 
 /**
  * Adds a single, centralised anti-CSRF token check in front of every site-side
@@ -28,8 +30,36 @@ class Dispatcher extends ComponentDispatcher
     public function dispatch()
     {
         $this->checkCsrfToken();
+        $this->codeFromLink();
+
+        // Pages with tickets the early access code opens up are for this visitor only.
+        EarlyAccess::noStore();
 
         parent::dispatch();
+    }
+
+    /**
+     * A link with an early access code (…/tickets?code=MEMBERS, for a mailing): the code is put in
+     * the session as if it were entered in the field, and the visitor is sent on to the same page
+     * without the code in the address, so it doesn't stay in the address bar or get passed on
+     * with the page.
+     */
+    private function codeFromLink(): void
+    {
+        $code = trim((string) $this->input->get->getString('code', ''));
+
+        if ($code === '' || $this->input->getMethod() !== 'GET' || $this->input->getCmd('task', '') !== '') {
+            return;
+        }
+
+        $reason = EarlyAccess::attempt($code);
+
+        $this->app->enqueueMessage($reason === '' ? Text::_('COM_TICKETSTATION_EARLY_ACCESS_ON') : $reason, $reason === '' ? 'message' : 'error');
+
+        $uri = clone Uri::getInstance();
+        $uri->delVar('code');
+
+        $this->app->redirect($uri->toString());
     }
 
     /**

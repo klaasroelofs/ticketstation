@@ -100,7 +100,16 @@ $last   = min($codes->start + $codes->perPage, $codes->total);
                         <tr>
                             <td><code><?= $this->escape($row->code); ?></code></td>
                             <td class="text-center"><?= $used . ($limit > 0 ? ' / ' . $limit : ''); ?></td>
-                            <td class="small"><?= $this->escape((string) $row->ordercodes); ?></td>
+                            <td class="small"><?php
+                                // Each order code links to the order in the Box Office, like on the Invoices list.
+                                $links = [];
+
+                                foreach (array_filter(array_map('intval', explode(',', (string) $row->ordercodes))) as $ordercode) {
+                                    $links[] = '<a href="index.php?option=com_ticketstation&amp;controller=boxoffice&amp;task=edit&amp;cid=' . $ordercode . '">' . $ordercode . '</a>';
+                                }
+
+                                echo implode(', ', $links);
+                            ?></td>
                             <td><?= $status; ?></td>
                             <?php if ($codes->canState) { ?>
                                 <td class="text-nowrap">

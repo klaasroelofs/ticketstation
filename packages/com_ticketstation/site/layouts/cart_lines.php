@@ -15,6 +15,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
@@ -299,6 +300,12 @@ $trashIcon = '<svg class="ts-icon" viewBox="0 0 16 16" aria-hidden="true"><path 
                 <tr class="ts-summary__discount">
                     <th scope="row"><?php echo Text::_('COM_TICKETSTATION_DISCOUNT'); ?><?php if ($totals->discount_type == 1):?> (<?php echo (float) $totals->discount_amount;?>%)<?php endif; ?></th>
                     <td class="ts-price">- <?php echo $price($discount); ?></td>
+                </tr>
+            <?php elseif ((int) $totals->discount_type === EarlyAccess::TYPE_NONE && (string) $totals->coupon !== ''): ?>
+                <?php // A code without discount: show why the tickets in early access could be bought ?>
+                <tr class="ts-summary__early-access">
+                    <th scope="row"><?php echo Text::sprintf('COM_TICKETSTATION_EARLY_ACCESS_CODE_LINE', htmlspecialchars((string) $totals->coupon, ENT_QUOTES, 'UTF-8')); ?></th>
+                    <td></td>
                 </tr>
             <?php endif; ?>
 

@@ -13,6 +13,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\WaitingList;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
@@ -99,6 +100,8 @@ if (count($this->childs) != 0) {
         <h1 class="ts-page-title"><?php echo Text::_('COM_TICKETSTATION_STEP_CHOOSE_TICKETS'); ?></h1>
     </div>
 
+    <?php echo LayoutHelper::render('early_access', ['form' => false], null, ['component' => 'com_ticketstation', 'client' => 0]); ?>
+
     <section class="ts-card ts-ticketinfo">
         <?php if ($bannerStyle) { ?>
             <div class="ts-event-banner" style="<?php echo htmlspecialchars($bannerStyle, ENT_QUOTES, 'UTF-8'); ?>" role="img" aria-label="<?php echo htmlspecialchars($this->items->eventname, ENT_QUOTES, 'UTF-8'); ?>"></div>
@@ -170,7 +173,11 @@ if (count($this->childs) != 0) {
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($ticketRows as $ticketRow) {
+            <?php
+            ## How many more tickets the early access code may buy (null: no code, or no cap)
+            $earlyLeft = EarlyAccess::ticketsLeft();
+
+            foreach ($ticketRows as $ticketRow) {
 
                 $ticket    = $ticketRow->ticket;
                 $ticketid  = (int) $ticket->ticketid;
@@ -190,6 +197,12 @@ if (count($this->childs) != 0) {
 
                 if ($ticketRow->available > 0) {
                     $maxQty = max(1, min($maxQty, (int) $ticketRow->available));
+                }
+
+                ## A ticket only on sale through the early access code: no more than the code may still buy
+                if ($earlyLeft !== null && EarlyAccess::onlyThrough($ticketid)) {
+                    $maxQty   = max(1, min($maxQty, $earlyLeft));
+                    $canOrder = $canOrder && $earlyLeft > 0;
                 }
 
                 $minimum = str_replace('%%MIN_AMOUNT%%', $ticket->min_qty, Text::_('COM_TICKETSTATION_MINIMUM_FOR_ORDER'));
@@ -224,7 +237,7 @@ if (count($this->childs) != 0) {
                                 <span class="ts-badge ts-badge--soldout"><?php echo Text::_('COM_TICKETSTATION_SOLD_OUT2'); ?></span>
                             <?php } ?>
 
-                        <?php } elseif ($published) { ?>
+                        <?php } elseif ($canOrder) { ?>
 
                             <button type="button" class="ts-btn ts-btn--secondary ts-btn--sm ts-btn--add" onclick="buytickets(<?php echo $ticketid; ?>)">
                                 <?php echo Text::_('COM_TICKETSTATION_ADD_TO_BASKET_BUTTON'); ?>

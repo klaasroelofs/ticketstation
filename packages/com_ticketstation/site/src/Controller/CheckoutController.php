@@ -15,8 +15,11 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Router\Route;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Attempts;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Coupon;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\CustomerNote;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatOrphans;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SiteCaptcha;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
@@ -91,13 +94,32 @@ class CheckoutController extends BaseController
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_EMPTY_COUPON'), 'error');
             $applied = false;
         }
+        elseif (Attempts::blocked())
+        {
+            // The same brake as the early access field: either can be used to try codes.
+            $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_CODE_TOO_MANY_ATTEMPTS', Attempts::MINUTES), 'error');
+            $applied = false;
+        }
         else
         {
             $applied = (new CheckoutModel())->checkCoupon($app->getInput()->post->getArray());
+            $found   = Coupon::find((string) $couponcode);
 
             if ($applied)
             {
                 $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_APPLIED_TO_CART'));
+            }
+            elseif (!$found)
+            {
+                // Only a code that doesn't exist counts as a guess, not one that doesn't fit the basket.
+                Attempts::failed();
+            }
+
+            // An early access code typed here opens up its tickets as well, as if it were entered
+            // on the ticket list.
+            if ($found && (int) $found->early_access === 1 && EarlyAccess::code() === '')
+            {
+                EarlyAccess::enter((string) $couponcode);
             }
         }
 

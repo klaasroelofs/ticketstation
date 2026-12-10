@@ -75,6 +75,8 @@ $bannerStyle = TicketstationFunctions::backgroundImageStyle('ticket' . (int) $th
         <h1 class="ts-page-title"><?php echo Text::_('COM_TICKETSTATION_SELECT_SEATS'); ?></h1>
     </div>
 
+    <?php echo LayoutHelper::render('early_access', ['form' => false], null, ['component' => 'com_ticketstation', 'client' => 0]); ?>
+
     <?php if ($pageOrphans) { ?>
         <div id="ts-orphan-notice" class="ts-alert ts-alert--danger" role="alert">
             <?php echo SeatOrphans::message($pageOrphans); ?>

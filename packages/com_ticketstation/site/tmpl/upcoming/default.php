@@ -9,6 +9,7 @@
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\Router\Route;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
@@ -122,6 +123,8 @@ $backgroundStyle = [TicketstationFunctions::class, 'backgroundImageStyle'];
         </div>
     <?php } ?>
 
+    <?php echo LayoutHelper::render('early_access', [], null, ['component' => 'com_ticketstation', 'client' => 0]); ?>
+
     <?php if (empty($this->events) && empty($this->upcoming)) {?>
 
         <section class="ts-card ts-empty">
@@ -204,6 +207,9 @@ $backgroundStyle = [TicketstationFunctions::class, 'backgroundImageStyle'];
                                             <?= $row->ticketname; ?>
                                         <?php } ?>
                                     </h3>
+                                    <?php if (!empty($row->early_access)) { ?>
+                                        <span class="ts-badge ts-badge--early-access"><?= Text::_('COM_TICKETSTATION_EARLY_ACCESS_BADGE'); ?></span>
+                                    <?php } ?>
                                 </div>
 
                                 <div class="ts-ticket__body">

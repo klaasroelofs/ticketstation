@@ -715,6 +715,13 @@
     background: var(--ts-info-bg);
 }
 
+/* A ticket that is not on sale for everyone, opened up by the early access code */
+.ticketstation .ts-badge--early-access {
+    margin-top: .375rem;
+    color: var(--ts-accent-contrast);
+    background: var(--ts-accent);
+}
+
 /* Paid tickets while online payments are switched off */
 .ticketstation .ts-badge--boxoffice {
     color: inherit;
@@ -1803,4 +1810,38 @@
 
 .ticketstation .ts-portal__links form {
     margin: 0;
+}
+
+/* Early access: the bar while a code is active, and the folded field to enter one */
+.ticketstation .ts-early-access {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.ticketstation .ts-early-access__text {
+    margin: 0;
+}
+
+.ticketstation .ts-early-access__remove {
+    margin: 0;
+}
+
+.ticketstation .ts-early-access-form {
+    margin: 0 0 1.5rem;
+}
+
+.ticketstation .ts-early-access-form > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.ticketstation .ts-early-access-form[open] > summary {
+    margin-bottom: .75rem;
+}
+
+.ticketstation .ts-early-access-form form {
+    max-width: 36rem;
 }

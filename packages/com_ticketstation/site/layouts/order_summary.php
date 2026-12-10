@@ -11,6 +11,7 @@
 defined('_JEXEC') or die('Restricted Access');
 
 use Joomla\CMS\Language\Text;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
@@ -81,6 +82,11 @@ $price = fn ($amount) => (new TicketstationFunctions)->showprice($config->pricef
             <tr class="ts-summary__discount">
                 <th scope="row"><?php echo Text::_('COM_TICKETSTATION_DISCOUNT'); ?><?php if ($totals->discount_type == 1) { ?> (<?php echo (float) $totals->discount_amount; ?>%)<?php } ?></th>
                 <td class="ts-price">- <?php echo $price($totals->discount); ?></td>
+            </tr>
+        <?php } elseif ((int) $totals->discount_type === EarlyAccess::TYPE_NONE && (string) $totals->coupon !== '') { ?>
+            <tr class="ts-summary__early-access">
+                <th scope="row"><?php echo Text::sprintf('COM_TICKETSTATION_EARLY_ACCESS_CODE_LINE', htmlspecialchars((string) $totals->coupon, ENT_QUOTES, 'UTF-8')); ?></th>
+                <td></td>
             </tr>
         <?php } ?>
 

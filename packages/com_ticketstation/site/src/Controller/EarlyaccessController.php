@@ -29,7 +29,7 @@ class EarlyaccessController extends BaseController
      */
     public function enter()
     {
-        $reason = EarlyAccess::enter((string) $this->input->post->getString('code', ''));
+        $reason = EarlyAccess::attempt((string) $this->input->post->getString('code', ''));
 
         $this->setRedirect($this->back(), $reason === '' ? Text::_('COM_TICKETSTATION_EARLY_ACCESS_ON') : $reason, $reason === '' ? 'message' : 'error');
     }

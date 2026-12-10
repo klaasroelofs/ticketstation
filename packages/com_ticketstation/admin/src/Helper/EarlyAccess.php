@@ -76,6 +76,65 @@ final class EarlyAccess
     }
 
     /**
+     * enter() for a code the visitor typed or followed a link with, behind the brake on guessing
+     * (Attempts): a wrong code counts, and after too many the visitor has to wait.
+     */
+    public static function attempt(string $code): string
+    {
+        if (Attempts::blocked()) {
+            return Text::sprintf('COM_TICKETSTATION_CODE_TOO_MANY_ATTEMPTS', Attempts::MINUTES);
+        }
+
+        $reason = self::enter($code);
+
+        if ($reason !== '') {
+            Attempts::failed();
+        }
+
+        return $reason;
+    }
+
+    /**
+     * Whether the shop has an early access coupon that is current, so the field for the code is
+     * worth showing. Once per request.
+     */
+    public static function offered(): bool
+    {
+        static $offered = null;
+
+        if ($offered === null) {
+            $db    = Factory::getContainer()->get('DatabaseDriver');
+            $query = $db->getQuery(true)
+                ->select('COUNT(*)')
+                ->from($db->quoteName('#__ticketstation_coupons'))
+                ->where($db->quoteName('published') . ' = 1')
+                ->where($db->quoteName('early_access') . ' = 1')
+                ->where('(' . $db->quoteName('coupon_valid_to') . ' IS NULL OR ' . $db->quoteName('coupon_valid_to') . ' >= ' . $db->quote(Date::localNow('Y-m-d')) . ')');
+
+            $db->setQuery($query);
+            $offered = (int) $db->loadResult() > 0;
+        }
+
+        return $offered;
+    }
+
+    /**
+     * A page with tickets the code opens up is for this visitor only: no browser or proxy may
+     * keep it. Joomla's page cache is switched off by the system plugin (onPageCacheSetCaching),
+     * which has to decide before the component runs.
+     */
+    public static function noStore(): void
+    {
+        if (self::code() === '') {
+            return;
+        }
+
+        $app = Factory::getApplication();
+        $app->allowCache(false);
+        $app->setHeader('Cache-Control', 'no-store, private', true);
+    }
+
+    /**
      * Takes the code out of the session.
      */
     public static function forget(): void
