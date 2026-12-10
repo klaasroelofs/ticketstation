@@ -15,12 +15,65 @@
                 class="form-control"
         />
         <field
+                name="unique_codes"
+                type="list"
+                label="COM_TICKETSTATION_COUPON_CODE_KIND"
+                description="COM_TICKETSTATION_COUPON_CODE_KIND_DESC"
+                default="0"
+                filter="integer"
+                >
+                <option value="0">COM_TICKETSTATION_COUPON_CODE_KIND_SHARED</option>
+                <option value="1">COM_TICKETSTATION_COUPON_CODE_KIND_UNIQUE</option>
+        </field>
+        <field
                 name="coupon_code"
                 type="text"
                 label="COM_TICKETSTATION_COUPON_CODE"
                 description="COM_TICKETSTATION_COUPON_CODE_DESC"
                 class="form-control"
                 maxlength="25"
+                showon="unique_codes:0"
+        />
+        <field
+                name="code_count"
+                type="number"
+                label="COM_TICKETSTATION_COUPON_CODE_COUNT"
+                description="COM_TICKETSTATION_COUPON_CODE_COUNT_DESC"
+                class="form-control"
+                min="1"
+                max="5000"
+                default="100"
+                showon="unique_codes:1"
+        />
+        <field
+                name="code_prefix"
+                type="text"
+                label="COM_TICKETSTATION_COUPON_CODE_PREFIX"
+                description="COM_TICKETSTATION_COUPON_CODE_PREFIX_DESC"
+                class="form-control"
+                maxlength="12"
+                showon="unique_codes:1"
+        />
+        <field
+                name="code_length"
+                type="number"
+                label="COM_TICKETSTATION_COUPON_CODE_LENGTH"
+                description="COM_TICKETSTATION_COUPON_CODE_LENGTH_DESC"
+                class="form-control"
+                min="6"
+                max="25"
+                default="8"
+                showon="unique_codes:1"
+        />
+        <field
+                name="code_limit"
+                type="number"
+                label="COM_TICKETSTATION_COUPON_CODE_LIMIT"
+                description="COM_TICKETSTATION_COUPON_CODE_LIMIT_DESC"
+                class="form-control"
+                min="0"
+                default="1"
+                showon="unique_codes:1"
         />
         <field
                 name="coupon_limit"

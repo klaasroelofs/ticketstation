@@ -166,6 +166,11 @@ class AclGate
             'unpublish'    => 'core.edit.state',
             'remove'       => 'core.delete',
             'controlpanel' => self::MANAGE,
+            // Exporting codes is for handing them out: for who manages coupons.
+            'exportxlsx'       => 'core.edit',
+            'exportxlsxunused' => 'core.edit',
+            'exportcsv'        => 'core.edit',
+            'exportcsvunused'  => 'core.edit',
         ],
         'coupon' => [
             ''             => self::FORM,
@@ -173,6 +178,13 @@ class AclGate
             'save'         => self::SAVE,
             'cancel'       => self::MANAGE,
             'controlpanel' => self::MANAGE,
+            'generate'     => 'core.edit',
+            'togglecode'   => 'core.edit.state',
+            // Exporting codes is for handing them out: for who manages coupons.
+            'exportxlsx'       => 'core.edit',
+            'exportxlsxunused' => 'core.edit',
+            'exportcsv'        => 'core.edit',
+            'exportcsvunused'  => 'core.edit',
         ],
         'seatplans' => [
             ''                 => self::MANAGE,

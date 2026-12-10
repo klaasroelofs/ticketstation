@@ -16,6 +16,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Utilities\ArrayHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Controller\Mixin\RegisterControllerTasks;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\CouponExport;
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
@@ -39,6 +40,24 @@ class CouponsController extends BaseController
 
         $this->registerTask( 'add' , 'edit' );
         $this->registerTask('unpublish','publish');
+
+        foreach (['exportxlsx', 'exportxlsxunused', 'exportcsv', 'exportcsvunused'] as $task) {
+            $this->registerTask($task, 'export');
+        }
+    }
+
+    /**
+     * Downloads the codes of the selected coupons as Excel or CSV (see CouponExport); the
+     * "unused" tasks only the codes that were never used and aren't revoked.
+     */
+    public function export()
+    {
+        $task = $this->getTask();
+        $cid  = (array) $this->input->get('cid', [], 'array');
+
+        if (!CouponExport::send($cid, str_starts_with($task, 'exportcsv') ? 'csv' : 'xlsx', str_ends_with($task, 'unused'))) {
+            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=coupons');
+        }
     }
 
     function display($cachable = false, $urlparams = array())

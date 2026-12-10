@@ -9,7 +9,8 @@
 
 /**
  * Coupons topic on the central documentation page: setting up a coupon, how the discount is
- * calculated and how uses are counted (see the Coupon helper).
+ * calculated and how uses are counted (see the Coupon helper), and unique codes with their export
+ * (see CouponCodes and CouponExport).
  */
 
 use Joomla\CMS\Language\Text;
@@ -36,6 +37,13 @@ $bullets = function (string $prefix, int $count) {
             <summary class="h5 mb-0"><span class="fa fa-plus-circle me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_COUPONS_DOCS_SETUP_TITLE') ?></summary>
             <div class="mt-3">
                 <?php $bullets('COM_TICKETSTATION_COUPONS_DOCS_SETUP_', 5); ?>
+            </div>
+        </details>
+
+        <details id="docs-coupons-unique" class="mb-3 border rounded p-3">
+            <summary class="h5 mb-0"><span class="fa fa-layer-group me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_COUPONS_DOCS_UNIQUE_TITLE') ?></summary>
+            <div class="mt-3">
+                <?php $bullets('COM_TICKETSTATION_COUPONS_DOCS_UNIQUE_', 6); ?>
             </div>
         </details>
 

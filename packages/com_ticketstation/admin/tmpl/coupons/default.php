@@ -90,7 +90,16 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                                     <div class="small text-muted"><?php echo Text::plural('COM_TICKETSTATION_COUPON_TICKETS_N', count(array_filter(explode(',', $row->coupon_tickets)))); ?></div>
                                 <?php } ?>
                             </td>
-                            <td><?php echo $row->coupon_code; ?></td>
+                            <td>
+                                <?php if ((int) $row->unique_codes === 1) { ?>
+                                    <?= Text::plural('COM_TICKETSTATION_COUPON_UNIQUE_CODES_N', (int) $row->code_count); ?>
+                                    <?php if ($row->code_prefix !== '') { ?>
+                                        <div class="small text-muted"><code><?= $this->escape($row->code_prefix); ?>&hellip;</code></div>
+                                    <?php } ?>
+                                <?php } else { ?>
+                                    <?= $this->escape($row->coupon_code); ?>
+                                <?php } ?>
+                            </td>
                             <td class="small d-none d-md-table-cell text-center">
                                 <?php if ($row->coupon_type == 1){
                                     echo $row->coupon_discount.'%';
@@ -102,6 +111,9 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                             <td class="small d-none d-lg-table-cell text-center"><?php echo $row->coupon_valid_to ? Date::display($row->coupon_valid_to, $this->config->dateformat) : '-'; ?></td>
                             <td class="small d-none d-lg-table-cell text-center">
                                 <?php echo (int) $row->coupon_used . ' / ' . ($row->coupon_limit == 0 ? Text::_( 'COM_TICKETSTATION_UNLIMITED' ) : $row->coupon_limit); ?>
+                                <?php if ((int) $row->unique_codes === 1) { ?>
+                                    <div class="text-muted"><?= Text::sprintf('COM_TICKETSTATION_COUPON_CODES_AVAILABLE_N', (int) $row->codes_available, (int) $row->code_count); ?></div>
+                                <?php } ?>
                             </td>
                         </tr>
                     <?php }  ?>
@@ -117,4 +129,22 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <input name = "task" type="hidden" value="" />
     <input name = "boxchecked" type="hidden" value="0"/>
     <?= HTMLHelper::_( 'form.token' ); ?>
-</form>           
+</form>
+
+<script>
+    // An export downloads a file and leaves this page as it was, task included: without
+    // clearing it, the next filter change would download the file again.
+    document.addEventListener('DOMContentLoaded', function () {
+        var submitbutton = Joomla.submitbutton;
+
+        Joomla.submitbutton = function (task) {
+            submitbutton.apply(this, arguments);
+
+            if (task.indexOf('coupons.export') === 0) {
+                setTimeout(function () {
+                    document.getElementById('adminForm').task.value = '';
+                }, 0);
+            }
+        };
+    });
+</script>           

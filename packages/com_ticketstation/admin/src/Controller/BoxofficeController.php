@@ -27,7 +27,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderActions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\Xlsx;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Export;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 
 
@@ -666,62 +666,11 @@ class BoxofficeController extends BaseController {
             ];
         }
 
-        $name = 'boxoffice-' . date('Y-m-d-His');
-
-        if ($format === 'xlsx')
+        if (!Export::send($format, 'boxoffice-' . date('Y-m-d-His'), $header, $lines, Text::_('COM_TICKETSTATION_BOXOFFICE_EXPORT')))
         {
-            $file = Xlsx::build($header, $lines, Factory::getDocument()->getDirection() === 'rtl', Text::_('COM_TICKETSTATION_BOXOFFICE_EXPORT'));
-
-            if ($file === '')
-            {
-                $app->enqueueMessage(Text::_('COM_TICKETSTATION_BOXOFFICE_EXPORT_XLSX_FAILED'), 'error');
-                $this->setRedirect('index.php?option=com_ticketstation&view=boxoffice');
-
-                return;
-            }
-
-            $app->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true);
-            $app->setHeader('Content-Disposition', 'attachment; filename="' . $name . '.xlsx"', true);
-            $app->setHeader('Cache-Control', 'no-store', true);
-            $app->sendHeaders();
-
-            echo $file;
-
-            $app->close();
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_BOXOFFICE_EXPORT_XLSX_FAILED'), 'error');
+            $this->setRedirect('index.php?option=com_ticketstation&view=boxoffice');
         }
-
-        // A value starting with one of these would be read as a formula by a spreadsheet.
-        $cell = static function ($value) {
-            $value = (string) $value;
-
-            return $value !== '' && strpbrk($value[0], "=+-@\t\r") !== false ? "'" . $value : $value;
-        };
-
-        $out = fopen('php://temp', 'r+');
-
-        // A byte order mark, so spreadsheet programs read the file as UTF-8.
-        fwrite($out, "\xEF\xBB\xBF");
-
-        // The escape character is given explicitly (PHP 8.4 asks for it); empty means none
-        fputcsv($out, $header, ';', '"', '');
-
-        foreach ($lines as $line)
-        {
-            fputcsv($out, array_map($cell, $line), ';', '"', '');
-        }
-
-        rewind($out);
-        $csv = stream_get_contents($out);
-        fclose($out);
-
-        $app->setHeader('Content-Type', 'text/csv; charset=utf-8', true);
-        $app->setHeader('Content-Disposition', 'attachment; filename="' . $name . '.csv"', true);
-        $app->setHeader('Cache-Control', 'no-store', true);
-        $app->sendHeaders();
-
-        echo $csv;
-
-        $app->close();
     }
 
     /**

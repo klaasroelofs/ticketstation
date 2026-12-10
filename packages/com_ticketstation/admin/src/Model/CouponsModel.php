@@ -17,6 +17,7 @@ use Joomla\CMS\Pagination\Pagination;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
 use Joomla\Utilities\ArrayHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Coupon;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\CouponCodes;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 
 /**
@@ -69,9 +70,13 @@ class CouponsModel extends BaseDatabaseModel
         if ($search !== '')
         {
             $like = '%' . $search . '%';
-            $query->where('(' . $db->quoteName('c.coupon_name') . ' LIKE :name OR ' . $db->quoteName('c.coupon_code') . ' LIKE :code)')
+            // A unique code finds the coupon it belongs to.
+            $query->where('(' . $db->quoteName('c.coupon_name') . ' LIKE :name OR ' . $db->quoteName('c.coupon_code') . ' LIKE :code'
+                    . ' OR EXISTS (SELECT 1 FROM ' . $db->quoteName('#__ticketstation_coupon_codes', 'scc')
+                    . ' WHERE ' . $db->quoteName('scc.coupon_id') . ' = ' . $db->quoteName('c.coupon_id') . ' AND ' . $db->quoteName('scc.code') . ' LIKE :ucode))')
                 ->bind(':name', $like)
-                ->bind(':code', $like);
+                ->bind(':code', $like)
+                ->bind(':ucode', $like);
         }
 
         if ($state === '0' || $state === '1')
@@ -82,8 +87,7 @@ class CouponsModel extends BaseDatabaseModel
         if ($validity === 'valid' || $validity === 'expired')
         {
             $today  = Date::localNow('Y-m-d');
-            $usable = '((' . $db->quoteName('c.coupon_valid_to') . ' IS NULL OR ' . $db->quoteName('c.coupon_valid_to') . ' >= :today)'
-                . ' AND (' . $db->quoteName('c.coupon_limit') . ' = 0 OR ' . Coupon::usageSql('c.coupon_code') . ' < ' . $db->quoteName('c.coupon_limit') . '))';
+            $usable = Coupon::usableSql('c');
 
             $query->where($validity === 'valid' ? $usable : 'NOT ' . $usable)
                 ->bind(':today', $today);
@@ -117,10 +121,11 @@ class CouponsModel extends BaseDatabaseModel
     {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
-        // coupon_used is the number of orders that carry the code (see Coupon::usage()); the
-        // stored column is no longer kept up to date.
+        // coupon_used is the number of orders that carry the code, or one of its unique codes
+        // (see Coupon::couponUsage()); the stored column is no longer kept up to date.
         $query = $this->getFilteredQuery()
-            ->select(['c.*', Coupon::usageSql('c.coupon_code') . ' AS coupon_used'])
+            ->select(['c.*', Coupon::couponUsageSql('c') . ' AS coupon_used',
+                Coupon::codeCountSql('c') . ' AS code_count', Coupon::availableCodesSql('c') . ' AS codes_available'])
             ->order($this->getSortClause())
             ->order($db->quoteName('c.coupon_id') . ' ASC');
 
@@ -253,7 +258,8 @@ class CouponsModel extends BaseDatabaseModel
                 return false;
             }
 
-            return true;
+            // The unique codes go with their coupon.
+            return CouponCodes::deleteFor($cid);
 
         }
 

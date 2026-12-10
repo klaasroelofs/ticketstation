@@ -176,6 +176,10 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_coupons` (
   `coupon_id` int(11) NOT NULL AUTO_INCREMENT,
   `coupon_name` varchar(100) NOT NULL DEFAULT '',
   `coupon_code` varchar(25) NOT NULL DEFAULT '',
+  `unique_codes` tinyint(1) NOT NULL DEFAULT 0,
+  `code_limit` int(11) NOT NULL DEFAULT 1,
+  `code_prefix` varchar(12) NOT NULL DEFAULT '',
+  `code_length` tinyint(3) NOT NULL DEFAULT 8,
   `coupon_limit` int(11) NOT NULL DEFAULT '0',
   `coupon_valid_to` date DEFAULT NULL,
   `coupon_added` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -187,6 +191,18 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_coupons` (
   `published` tinyint(1) NOT NULL DEFAULT '1',
   PRIMARY KEY (`coupon_id`)
 )  ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `#__ticketstation_coupon_codes`;
+CREATE TABLE IF NOT EXISTS `#__ticketstation_coupon_codes` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `coupon_id` int(11) NOT NULL,
+  `code` varchar(25) NOT NULL,
+  `published` tinyint(1) NOT NULL DEFAULT 1,
+  `created` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`),
+  KEY `coupon_id` (`coupon_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `#__ticketstation_venues`;
 CREATE TABLE IF NOT EXISTS `#__ticketstation_venues` (

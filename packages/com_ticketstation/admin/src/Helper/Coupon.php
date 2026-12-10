@@ -31,6 +31,10 @@ defined('_JEXEC') or die('Restricted access');
  * carry its code and still have rows, whatever their status (see usage()). Just like a
  * ticket, a use is given back as soon as the order is gone: cleaned up by the ticketcleaner or
  * deleted in the Box Office.
+ *
+ * A coupon has either one code for everyone (coupon_code), or a set of generated unique codes
+ * (unique_codes = 1, see CouponCodes), each usable code_limit times; coupon_limit then caps the
+ * coupon over all its codes. An order keeps the unique code it used, so its use counts per code.
  */
 class Coupon
 {
@@ -45,9 +49,11 @@ class Coupon
     {
         $app       = Factory::getApplication();
         $ordercode = (int) $app->getSession()->get('ordercode');
-        $coupon    = $this->getCouponFromDatabase($this->sanitizeCouponCode((string) $code));
+        $code      = $this->sanitizeCouponCode((string) $code);
+        $coupon    = $code === '' ? null : $this->getCouponFromDatabase($code);
 
-        if (empty($coupon))
+        // A unique code that was revoked is refused like an unknown one.
+        if (empty($coupon) || (int) ($coupon->code_published ?? 1) !== 1)
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_INVALID_COUPON'), 'error');
 
@@ -104,19 +110,109 @@ class Coupon
             }
         }
 
-        if ($coupon->coupon_limit > 0 && self::usage($coupon->coupon_code) >= $coupon->coupon_limit)
+        // The limits are checked and the use recorded under a lock per coupon, so two customers
+        // who enter the last allowed use at the same moment can't both get it. The use counts
+        // from the moment setCoupon() has written it (see usageSql()).
+        $lock = $db->getPrefix() . 'ts_coupon_' . (int) $coupon->coupon_id;
+
+        $db->setQuery('SELECT GET_LOCK(' . $db->quote($lock) . ', 10)');
+
+        if ((int) $db->loadResult() !== 1)
         {
-            $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_WAS_LIMITED'), 'error');
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_BUSY'), 'error');
 
             return false;
         }
 
-        if (!OrderTotals::setCoupon($ordercode, $coupon->coupon_code, (int) $coupon->coupon_type, (float) $coupon->coupon_discount, implode(',', $tickets)))
+        try
         {
-            return false;
+            // A unique code: how often this code itself may be used (0 = no limit).
+            if ((int) $coupon->unique_codes === 1 && (int) $coupon->code_limit > 0 && self::usage($code) >= (int) $coupon->code_limit)
+            {
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_CODE_USED'), 'error');
+
+                return false;
+            }
+
+            // The limit of the coupon as a whole, over all its codes.
+            if ($coupon->coupon_limit > 0 && self::couponUsage((int) $coupon->coupon_id) >= $coupon->coupon_limit)
+            {
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_WAS_LIMITED'), 'error');
+
+                return false;
+            }
+
+            // The order keeps the code the customer used: for a coupon with unique codes that
+            // unique code, so its use is counted per code.
+            if (!OrderTotals::setCoupon($ordercode, $code, (int) $coupon->coupon_type, (float) $coupon->coupon_discount, implode(',', $tickets)))
+            {
+                return false;
+            }
+        }
+        finally
+        {
+            $db->setQuery('SELECT RELEASE_LOCK(' . $db->quote($lock) . ')');
+            $db->loadResult();
         }
 
         return self::refresh($ordercode);
+    }
+
+    /**
+     * The number of orders that use a coupon, over all its codes: its own code, or the unique
+     * codes made for it.
+     */
+    public static function couponUsage(int $couponId): int
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery('SELECT ' . self::couponUsageSql('c') . ' FROM #__ticketstation_coupons AS c WHERE c.coupon_id = ' . $couponId);
+
+        return (int) $db->loadResult();
+    }
+
+    /**
+     * couponUsage() as an SQL expression, for lists of coupons: pass the alias of the coupons
+     * table (e.g. "c").
+     */
+    public static function couponUsageSql(string $alias): string
+    {
+        return '(SELECT COUNT(*) FROM #__ticketstation_ordertotals AS cuot WHERE '
+            . '((' . $alias . '.unique_codes = 0 AND ' . $alias . '.coupon_code <> \'\' AND cuot.coupon = ' . $alias . '.coupon_code)'
+            . ' OR (' . $alias . '.unique_codes = 1 AND cuot.coupon IN (SELECT cucc.code FROM #__ticketstation_coupon_codes AS cucc WHERE cucc.coupon_id = ' . $alias . '.coupon_id)))'
+            . ' AND EXISTS (SELECT 1 FROM #__ticketstation_orders AS cuo WHERE cuo.ordercode = cuot.ordercode AND ' . TestData::condition('cuo.test') . '))';
+    }
+
+    /**
+     * The number of unique codes of a coupon that can still be used, as an SQL expression for
+     * lists of coupons (pass the alias of the coupons table): published and below the number of
+     * uses per code. 0 for a coupon with one shared code.
+     */
+    public static function availableCodesSql(string $alias): string
+    {
+        return '(SELECT COUNT(*) FROM #__ticketstation_coupon_codes AS acc WHERE acc.coupon_id = ' . $alias . '.coupon_id'
+            . ' AND acc.published = 1 AND (' . $alias . '.code_limit = 0 OR ' . self::usageSql('acc.code') . ' < ' . $alias . '.code_limit))';
+    }
+
+    /**
+     * The number of unique codes of a coupon, as an SQL expression (see availableCodesSql()).
+     */
+    public static function codeCountSql(string $alias): string
+    {
+        return '(SELECT COUNT(*) FROM #__ticketstation_coupon_codes AS ncc WHERE ncc.coupon_id = ' . $alias . '.coupon_id)';
+    }
+
+    /**
+     * Whether a coupon can still be used at all, as an SQL condition for lists of coupons (pass
+     * the alias of the coupons table; bind :today to today's date): not expired, below its limit
+     * and, with unique codes, at least one code left. Published or not, and its events and
+     * tickets, don't play a part.
+     */
+    public static function usableSql(string $alias): string
+    {
+        return '((' . $alias . '.coupon_valid_to IS NULL OR ' . $alias . '.coupon_valid_to >= :today)'
+            . ' AND (' . $alias . '.coupon_limit = 0 OR ' . self::couponUsageSql($alias) . ' < ' . $alias . '.coupon_limit)'
+            . ' AND (' . $alias . '.unique_codes = 0 OR ' . self::availableCodesSql($alias) . ' > 0))';
     }
 
     /**
@@ -304,7 +400,9 @@ class Coupon
     }
 
     /**
-     * The published coupon with this code, or null.
+     * The published coupon with this code, or null: a coupon whose own code it is, or the coupon
+     * it is one of the unique codes of. For a unique code, code_published says whether that code
+     * itself was revoked.
      */
     private function getCouponFromDatabase($coupon)
     {
@@ -314,7 +412,25 @@ class Coupon
             ->select(['*'])
             ->from($db->quoteName('#__ticketstation_coupons'))
             ->where($db->quoteName('coupon_code') . ' = ' . $db->quote($coupon))
+            ->where($db->quoteName('unique_codes') . ' = 0')
             ->where($db->quoteName('published') . ' = 1');
+
+        $db->setQuery($query);
+
+        $found = $db->loadObject();
+
+        if ($found)
+        {
+            return $found;
+        }
+
+        $query = $db->getQuery(true)
+            ->select(['c.*', $db->quoteName('cc.published', 'code_published')])
+            ->from($db->quoteName('#__ticketstation_coupon_codes', 'cc'))
+            ->join('INNER', $db->quoteName('#__ticketstation_coupons', 'c'), $db->quoteName('c.coupon_id') . ' = ' . $db->quoteName('cc.coupon_id'))
+            ->where($db->quoteName('cc.code') . ' = ' . $db->quote($coupon))
+            ->where($db->quoteName('c.unique_codes') . ' = 1')
+            ->where($db->quoteName('c.published') . ' = 1');
 
         $db->setQuery($query);
 

@@ -71,6 +71,29 @@ class HtmlView extends BaseHtmlView
                 ->listCheck(true);
         }
 
+        // Export the codes of the selected coupons: all of them, or only the ones still to hand out.
+        if (AclGate::can('core.edit')) {
+            $export = $toolbar->dropdownButton('export-group')
+                ->text('COM_TICKETSTATION_COUPON_CODES_EXPORT')
+                ->toggleSplit(false)
+                ->icon('icon-download')
+                ->buttonClass('btn btn-action')
+                ->listCheck(true);
+
+            $exportBar = $export->getChildToolbar();
+
+            foreach ([
+                'exportxlsx'       => 'COM_TICKETSTATION_COUPON_EXPORT_XLSX_ALL',
+                'exportxlsxunused' => 'COM_TICKETSTATION_COUPON_EXPORT_XLSX_UNUSED',
+                'exportcsv'        => 'COM_TICKETSTATION_COUPON_EXPORT_CSV_ALL',
+                'exportcsvunused'  => 'COM_TICKETSTATION_COUPON_EXPORT_CSV_UNUSED',
+            ] as $task => $label) {
+                $exportBar->standardButton($task, $label, 'coupons.' . $task)
+                    ->icon(str_contains($task, 'xlsx') ? 'fa fa-file-excel' : 'fa fa-file-csv')
+                    ->listCheck(true);
+            }
+        }
+
         ToolbarHelper::custom('','spacer');
         ToolbarHelper::custom('controlpanel', 'icon-home', '', 'COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT', false);
         Docs::toolbarButton('coupons');

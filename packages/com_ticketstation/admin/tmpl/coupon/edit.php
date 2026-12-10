@@ -30,7 +30,24 @@ $document->setTitle($add_edit .' '.Text::_('COM_TICKETSTATION_COUPON') . ' - ' .
                 <?= $this->form->renderField('coupon_name'); ?>
             </div>
             <div class="row mb-3">
+                <?= $this->form->renderField('unique_codes'); ?>
+            </div>
+            <div class="row mb-3">
                 <?= $this->form->renderField('coupon_code'); ?>
+            </div>
+            <?php if (empty($this->item->coupon_id)) { ?>
+                <div class="row mb-3">
+                    <?= $this->form->renderField('code_count'); ?>
+                </div>
+            <?php } ?>
+            <div class="row mb-3">
+                <?= $this->form->renderField('code_prefix'); ?>
+            </div>
+            <div class="row mb-3">
+                <?= $this->form->renderField('code_length'); ?>
+            </div>
+            <div class="row mb-3">
+                <?= $this->form->renderField('code_limit'); ?>
             </div>
             <div class="row mb-3">
                 <?= $this->form->renderField('coupon_limit'); ?>
@@ -56,6 +73,8 @@ $document->setTitle($add_edit .' '.Text::_('COM_TICKETSTATION_COUPON') . ' - ' .
         </div>
     </div>
 
+
+    <?php if ($this->codes) { echo $this->loadTemplate('codes'); } ?>
 
     <script>
         // "Valid for": the placeholder "All tickets (the whole order)" only applies while no
@@ -91,6 +110,9 @@ $document->setTitle($add_edit .' '.Text::_('COM_TICKETSTATION_COUPON') . ' - ' .
     <input type="hidden" name="option" value="com_ticketstation" />
     <input type="hidden" name="controller" value="coupon" />
     <input type="hidden" name="task" value="" />
+    <input type="hidden" name="code_id" value="" />
+    <input type="hidden" name="codes_start" value="<?= (int) ($this->codes->start ?? 0); ?>" />
+    <input type="hidden" name="codes_search" value="<?= $this->escape($this->codes->search ?? ''); ?>" />
     <?= HTMLHelper::_( 'form.token' ); ?>
 
 </form>

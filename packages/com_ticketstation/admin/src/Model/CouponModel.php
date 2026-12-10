@@ -15,6 +15,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\MVC\Model\AdminModel;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\CouponCodes;
 
 /**
  * Ticketstation Coupon Model
@@ -105,8 +106,32 @@ class CouponModel extends AdminModel
 
     }
 
+    /**
+     * The coupon as it is stored, or null.
+     */
+    public function getStored(int $id): ?object
+    {
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select('*')
+            ->from($db->quoteName('#__ticketstation_coupons'))
+            ->where($db->quoteName('coupon_id') . ' = ' . $id);
+
+        $db->setQuery($query);
+
+        return $db->loadObject() ?: null;
+    }
+
+    /**
+     * Whether a code is free for this coupon: not the code of another coupon, nor one of the
+     * unique codes of any coupon.
+     */
     function checkCouponcode($couponcode, $cid)
     {
+        if (CouponCodes::exists((string) $couponcode)) {
+            return false;
+        }
+
         $db = Factory::getContainer()->get('DatabaseDriver');
 
         $query = $db->getQuery(true);

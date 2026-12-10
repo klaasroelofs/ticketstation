@@ -16,6 +16,8 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Controller\Mixin\RegisterControllerTasks;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\CouponCodes;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\CouponExport;
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
 use Joomla\Input\Input;
@@ -40,6 +42,10 @@ class CouponController extends FormController
         //$this->registerTask( 'add' , 'edit' );
         //$this->registerTask('unpublish','publish');
         $this->registerTask('apply','apply' );
+
+        foreach (['exportxlsx', 'exportxlsxunused', 'exportcsv', 'exportcsvunused'] as $task) {
+            $this->registerTask($task, 'export');
+        }
     }
 
     function display($cachable = false, $urlparams = array())
@@ -56,9 +62,27 @@ class CouponController extends FormController
         $app 	    = Factory::getApplication();
         $model	    = $this->getModel('coupon');
         $data       = $this->input->post->get('jform', array(), 'array');
+        $coupon_id  = (int) ($data['coupon_id'] ?? 0);
+        $stored     = $coupon_id ? $model->getStored($coupon_id) : null;
 
-        // Customers' input is compared in capitals (Coupon::check()), so store the code that way.
-        $data['coupon_code'] = strtoupper(trim((string) ($data['coupon_code'] ?? '')));
+        // One code for everyone, or unique codes: chosen when the coupon is created, fixed after.
+        $unique               = (int) ($stored ? $stored->unique_codes : ($data['unique_codes'] ?? 0)) === 1;
+        $data['unique_codes'] = $unique ? 1 : 0;
+        $count                = (int) ($data['code_count'] ?? 0);
+        unset($data['code_count']);
+
+        if ($unique) {
+            // A coupon with unique codes has no code of its own.
+            $data['coupon_code'] = '';
+            $data['code_prefix'] = CouponCodes::normalisePrefix($data['code_prefix'] ?? '');
+            $data['code_length'] = CouponCodes::normaliseLength($data['code_length'] ?? 0, $data['code_prefix']);
+            $data['code_limit']  = max(0, (int) ($data['code_limit'] ?? 1));
+        } else {
+            unset($data['code_prefix'], $data['code_length'], $data['code_limit']);
+
+            // Customers' input is compared in capitals (Coupon::check()), so store the code that way.
+            $data['coupon_code'] = strtoupper(trim((string) ($data['coupon_code'] ?? '')));
+        }
 
         // The tickets the coupon is limited to, as a list of ids; none selected = the whole order.
         $data['coupon_tickets'] = implode(',', array_unique(array_filter(array_map('intval', (array) ($data['coupon_tickets'] ?? [])))));
@@ -66,56 +90,111 @@ class CouponController extends FormController
         // The events the coupon is limited to (all their tickets), same format.
         $data['coupon_events'] = implode(',', array_unique(array_filter(array_map('intval', (array) ($data['coupon_events'] ?? [])))));
 
-        $coupon_name  = $data['coupon_name'];
-        $coupon_id  = $data['coupon_id'];
-        $couponcode = $data['coupon_code'];
-
         if (!empty($data['coupon_valid_to'])) {
             $data['coupon_valid_to'] = date('Y-m-d', strtotime($data['coupon_valid_to']));
         } else {
             $data['coupon_valid_to'] = null;
         }
 
-        //Check if entered couponcode is unique
-        if ((!empty($couponcode)) && (!$model->checkCouponcode($couponcode, $coupon_id)) || ($coupon_name == ''))
-        {
-            if (!$model->checkCouponcode($couponcode, $coupon_id)) {
-                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_CODE_EXISTS'), 'error');
-            } else {
-                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_NAME_EMPTY'), 'error');
-            }
+        $error = '';
 
-            // Save the data in the session.
-            $session = $app->getSession();
-            $session->set('postdata', $data);
+        if (trim((string) ($data['coupon_name'] ?? '')) === '') {
+            $error = 'COM_TICKETSTATION_COUPON_NAME_EMPTY';
+        } elseif (!$unique && $data['coupon_code'] !== '' && !$model->checkCouponcode($data['coupon_code'], $coupon_id)) {
+            $error = 'COM_TICKETSTATION_COUPON_CODE_EXISTS';
+        } elseif ($unique && !$stored && ($count < 1 || $count > CouponCodes::MAX_PER_RUN)) {
+            $error = 'COM_TICKETSTATION_COUPON_CODE_COUNT_INVALID';
+        }
+
+        if ($error !== '') {
+            $app->enqueueMessage(Text::sprintf($error, CouponCodes::MAX_PER_RUN), 'error');
+
+            // Save the data in the session, the number of codes included.
+            $data['code_count'] = $count;
+            $app->getSession()->set('postdata', $data);
 
             // Redirect back to the edit screen.
             $this->display();
-            if ($this->getTask() == 'save') {
-                return false;
-            }
-
-        } else {
-
-            if ($model->store($data)) {
-                $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . $model->getCouponID(), Text::_('COM_TICKETSTATION_COUPON_SAVED'));
-
-                return true;
-            }
-
-            // Stay on the edit screen, also for Save & Close.
-            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . $model->getCouponID(), Text::_('COM_TICKETSTATION_COUPON_SAVED_FAILED'), 'error');
 
             return false;
-
         }
+
+        if ($model->store($data)) {
+            $message = Text::_('COM_TICKETSTATION_COUPON_SAVED');
+
+            // A new coupon with unique codes gets its codes right away.
+            if ($unique && !$stored) {
+                $made = CouponCodes::generate((int) $model->getCouponID(), $count);
+                $app->enqueueMessage(Text::plural('COM_TICKETSTATION_COUPON_CODES_MADE', $made), $made > 0 ? 'message' : 'error');
+            }
+
+            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . $model->getCouponID(), $message);
+
+            return true;
+        }
+
+        // Stay on the edit screen, also for Save & Close.
+        $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . $model->getCouponID(), Text::_('COM_TICKETSTATION_COUPON_SAVED_FAILED'), 'error');
+
+        return false;
 
     }
 
     public function save($cachable = false, $urlparams = [])
     {
         if ($this->apply()) {
-            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=Coupons', Text::_('COM_TICKETSTATION_COUPON_SAVED'));
+            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=Coupons', $this->message);
+        }
+    }
+
+    /**
+     * Adds codes to a coupon with unique codes, with its prefix and length. Other changes in the
+     * form are not saved.
+     */
+    public function generate()
+    {
+        $id    = $this->couponId();
+        $count = $this->input->post->getInt('code_count_more', 0);
+        $link  = $this->editLink($id);
+
+        if ($count < 1 || $count > CouponCodes::MAX_PER_RUN) {
+            $this->setRedirect($link, Text::sprintf('COM_TICKETSTATION_COUPON_CODE_COUNT_INVALID', CouponCodes::MAX_PER_RUN), 'error');
+
+            return;
+        }
+
+        $made = CouponCodes::generate($id, $count);
+
+        $this->setRedirect($link, Text::plural('COM_TICKETSTATION_COUPON_CODES_MADE', $made), $made > 0 ? 'message' : 'error');
+    }
+
+    /**
+     * Revokes one unique code, or brings a revoked one back.
+     */
+    public function togglecode()
+    {
+        $id    = $this->couponId();
+        $state = CouponCodes::toggle($id, $this->input->post->getInt('code_id', 0));
+
+        if ($state === null) {
+            $this->setRedirect($this->editLink($id), Text::_('COM_TICKETSTATION_SELECT_ITEM'), 'error');
+
+            return;
+        }
+
+        $this->setRedirect($this->editLink($id), Text::_($state === 1 ? 'COM_TICKETSTATION_COUPON_CODE_RESTORED' : 'COM_TICKETSTATION_COUPON_CODE_REVOKED'));
+    }
+
+    /**
+     * Downloads the codes of this coupon as Excel or CSV (see CouponExport).
+     */
+    public function export()
+    {
+        $id   = $this->couponId();
+        $task = $this->getTask();
+
+        if (!CouponExport::send([$id], str_starts_with($task, 'exportcsv') ? 'csv' : 'xlsx', str_ends_with($task, 'unused'))) {
+            $this->setRedirect($this->editLink($id));
         }
     }
 
@@ -127,6 +206,34 @@ class CouponController extends FormController
     public function controlpanel($cachable = false, $urlparams = [])
     {
         $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation');
+    }
+
+    /**
+     * The coupon of the edit screen the request came from.
+     */
+    private function couponId(): int
+    {
+        return (int) ($this->input->post->get('jform', [], 'array')['coupon_id'] ?? 0);
+    }
+
+    /**
+     * Back to the edit screen, on the page of codes it was on.
+     */
+    private function editLink(int $id): string
+    {
+        $link   = Uri::base() . 'index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . $id;
+        $search = trim($this->input->post->getString('codes_search', ''));
+        $start  = $this->input->post->getInt('codes_start', 0);
+
+        if ($search !== '') {
+            $link .= '&codes_search=' . rawurlencode($search);
+        }
+
+        if ($start > 0) {
+            $link .= '&codes_start=' . $start;
+        }
+
+        return $link . '#coupon-codes';
     }
 
 }

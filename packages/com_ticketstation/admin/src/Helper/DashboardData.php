@@ -449,13 +449,15 @@ class DashboardData
                 'index.php?option=com_ticketstation&view=waitinglist', 'fa-hourglass-half', 'secondary');
         }
 
-        // Published coupons that expire within 7 days, or have used 90% or more of their limit.
+        // Published coupons that expire within 7 days, or have used 90% or more of their limit;
+        // with unique codes also when 10% or less of their codes is left.
         $query = $db->getQuery(true)
             ->select('COUNT(c.coupon_id)')
             ->from($db->quoteName('#__ticketstation_coupons', 'c'))
             ->where($db->quoteName('c.published') . ' = 1')
             ->where('((' . $db->quoteName('c.coupon_valid_to') . ' BETWEEN ' . $db->quote(substr($now, 0, 10)) . ' AND ' . $db->quote(substr($soon, 0, 10)) . ')'
-                . ' OR (' . $db->quoteName('c.coupon_limit') . ' > 0 AND ' . Coupon::usageSql('c.coupon_code') . ' >= 0.9 * ' . $db->quoteName('c.coupon_limit') . '))');
+                . ' OR (' . $db->quoteName('c.coupon_limit') . ' > 0 AND ' . Coupon::couponUsageSql('c') . ' >= 0.9 * ' . $db->quoteName('c.coupon_limit') . ')'
+                . ' OR (' . $db->quoteName('c.unique_codes') . ' = 1 AND ' . Coupon::availableCodesSql('c') . ' <= 0.1 * ' . Coupon::codeCountSql('c') . '))');
         $db->setQuery($query);
         $add('COM_TICKETSTATION_CPANEL_ATTENTION_COUPONS', $db->loadResult(),
             'index.php?option=com_ticketstation&view=coupons', 'fa-percent', 'secondary');
