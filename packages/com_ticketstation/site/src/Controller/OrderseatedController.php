@@ -19,6 +19,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Amount;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatOrphans;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanSettings;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Site\Model\OrderModel;
 
@@ -375,13 +376,15 @@ class OrderseatedController extends BaseController {
 
         $model = new OrderModel();
 
-        if (!$model->store($post)) {
+        ## With an early access code the code goes on the order along with the seat, and its
+        ## ticket caps are checked in the same go (see EarlyAccess::reserve()).
+        if (!EarlyAccess::reserve((int) $ticketid, 1, (int) $session->get('ordercode'), fn () => $model->store($post))) {
 
             ## Release the claimed seat again.
             $db->setQuery('UPDATE #__ticketstation_seatplancoords SET booked = blocked, orderid = 0 WHERE id = '.$id);
             $db->execute();
 
-            $msg = Text::_( 'COM_TICKETSTATION_ORDER_FAILED' );
+            $msg = EarlyAccess::$error !== '' ? EarlyAccess::$error : Text::_( 'COM_TICKETSTATION_ORDER_FAILED' );
             $arr = array('error' => '1', 'msg' => $msg, 'id' => $id);
             echo json_encode($arr);
             exit();

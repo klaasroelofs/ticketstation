@@ -96,6 +96,19 @@ class CouponController extends FormController
             $data['coupon_valid_to'] = null;
         }
 
+        // Early access: from when (empty = right away) and how many tickets; tickets per code only
+        // means something with unique codes (a shared code is the coupon as a whole).
+        $data['early_access']      = (int) ($data['early_access'] ?? 0) === 1 ? 1 : 0;
+        $data['access_from']       = $data['early_access'] && !empty($data['access_from']) ? date('Y-m-d H:i:s', strtotime($data['access_from'])) : null;
+        $data['max_tickets_code']  = $data['early_access'] && $unique ? max(0, (int) ($data['max_tickets_code'] ?? 0)) : 0;
+        $data['max_tickets_total'] = $data['early_access'] ? max(0, (int) ($data['max_tickets_total'] ?? 0)) : 0;
+        $data['coupon_type']       = in_array((int) ($data['coupon_type'] ?? 1), [0, 1, 2], true) ? (int) $data['coupon_type'] : 1;
+
+        // "No discount" is only for an access code; without early access the coupon would do nothing.
+        if ((int) $data['coupon_type'] === 2) {
+            $data['coupon_discount'] = 0;
+        }
+
         $error = '';
 
         if (trim((string) ($data['coupon_name'] ?? '')) === '') {
@@ -104,6 +117,10 @@ class CouponController extends FormController
             $error = 'COM_TICKETSTATION_COUPON_CODE_EXISTS';
         } elseif ($unique && !$stored && ($count < 1 || $count > CouponCodes::MAX_PER_RUN)) {
             $error = 'COM_TICKETSTATION_COUPON_CODE_COUNT_INVALID';
+        } elseif ($data['early_access'] && $data['coupon_tickets'] === '' && $data['coupon_events'] === '') {
+            $error = 'COM_TICKETSTATION_COUPON_EARLY_ACCESS_NO_TICKETS';
+        } elseif (!$data['early_access'] && (int) $data['coupon_type'] === 2) {
+            $error = 'COM_TICKETSTATION_COUPON_TYPE_NONE_NEEDS_ACCESS';
         }
 
         if ($error !== '') {
@@ -113,8 +130,13 @@ class CouponController extends FormController
             $data['code_count'] = $count;
             $app->getSession()->set('postdata', $data);
 
-            // Redirect back to the edit screen.
-            $this->display();
+            // Back to the edit screen: the coupon's own, so an existing one keeps its codes and
+            // title, or the empty one for a new coupon. The form takes the data from the session.
+            if ($coupon_id) {
+                $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=coupon&layout=edit&cid=' . $coupon_id);
+            } else {
+                $this->display();
+            }
 
             return false;
         }

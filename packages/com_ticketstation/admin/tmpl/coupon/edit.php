@@ -67,6 +67,18 @@ $document->setTitle($add_edit .' '.Text::_('COM_TICKETSTATION_COUPON') . ' - ' .
             <div class="row mb-3">
                 <?= $this->form->renderField('coupon_tickets'); ?>
             </div>
+            <div class="row mb-3">
+                <?= $this->form->renderField('early_access'); ?>
+            </div>
+            <div class="row mb-3">
+                <?= $this->form->renderField('access_from'); ?>
+            </div>
+            <div class="row mb-3">
+                <?= $this->form->renderField('max_tickets_code'); ?>
+            </div>
+            <div class="row mb-3">
+                <?= $this->form->renderField('max_tickets_total'); ?>
+            </div>
             <div>
                 <?= $this->form->renderField('coupon_id'); ?>
             </div>
@@ -75,6 +87,30 @@ $document->setTitle($add_edit .' '.Text::_('COM_TICKETSTATION_COUPON') . ' - ' .
 
 
     <?php if ($this->codes) { echo $this->loadTemplate('codes'); } ?>
+
+    <?php if (empty($this->item->coupon_id)) { ?>
+        <script>
+            // Early access caps tickets rather than orders: switching it on for a new coupon sets
+            // "Uses per code" from its default 1 to 0 (no limit), and switching it off sets it back.
+            document.addEventListener('DOMContentLoaded', function () {
+                var limit = document.getElementById('jform_code_limit');
+
+                document.querySelectorAll('input[name="jform[early_access]"]').forEach(function (radio) {
+                    radio.addEventListener('change', function () {
+                        if (!limit || !radio.checked) {
+                            return;
+                        }
+
+                        if (radio.value === '1' && limit.value === '1') {
+                            limit.value = '0';
+                        } else if (radio.value === '0' && limit.value === '0') {
+                            limit.value = '1';
+                        }
+                    });
+                });
+            });
+        </script>
+    <?php } ?>
 
     <script>
         // "Valid for": the placeholder "All tickets (the whole order)" only applies while no

@@ -189,6 +189,10 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_coupons` (
   `coupon_tickets` varchar(2000) NOT NULL DEFAULT '',
   `coupon_events` varchar(2000) NOT NULL DEFAULT '',
   `published` tinyint(1) NOT NULL DEFAULT '1',
+  `early_access` tinyint(1) NOT NULL DEFAULT 0,
+  `access_from` datetime DEFAULT NULL,
+  `max_tickets_code` int(11) NOT NULL DEFAULT 0,
+  `max_tickets_total` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`coupon_id`)
 )  ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 

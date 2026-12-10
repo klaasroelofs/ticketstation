@@ -67,6 +67,14 @@ class Coupon
             return false;
         }
 
+        // An early access code works from its start of access on, also as a discount code.
+        if ((int) ($coupon->early_access ?? 0) === 1 && !empty($coupon->access_from) && $coupon->access_from > Date::localNow())
+        {
+            $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_EARLY_ACCESS_NOT_YET', Date::display($coupon->access_from, Text::_('DATE_FORMAT_LC2'), true)), 'error');
+
+            return false;
+        }
+
         $db    = Factory::getContainer()->get('DatabaseDriver');
         $query = $db->getQuery(true)
             ->select('COUNT(*)')
@@ -435,6 +443,24 @@ class Coupon
         $db->setQuery($query);
 
         return $db->loadObject();
+    }
+
+    /**
+     * The published coupon a code belongs to, as getCouponFromDatabase() gives it, or null.
+     */
+    public static function find(string $code): ?object
+    {
+        $code = self::normalise($code);
+
+        return $code === '' ? null : ((new self)->getCouponFromDatabase($code) ?: null);
+    }
+
+    /**
+     * A code as it is stored and compared: see sanitizeCouponCode().
+     */
+    public static function normalise(string $code): string
+    {
+        return (new self)->sanitizeCouponCode($code);
     }
 
     /**

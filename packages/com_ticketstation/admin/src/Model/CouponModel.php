@@ -186,6 +186,22 @@ class CouponModel extends AdminModel
             $this->coupon_id = $this->_db->insertid();
         }
 
+        // Table::store() leaves out empty values, so a date that was emptied would keep its old
+        // value: write those as NULL here.
+        $nulls = array_filter(['coupon_valid_to', 'access_from'], fn ($field) => array_key_exists($field, $data) && $data[$field] === null);
+
+        if ($nulls && $this->coupon_id) {
+            $query = $this->_db->getQuery(true)
+                ->update($this->_db->quoteName('#__ticketstation_coupons'))
+                ->where($this->_db->quoteName('coupon_id') . ' = ' . (int) $this->coupon_id);
+
+            foreach ($nulls as $field) {
+                $query->set($this->_db->quoteName($field) . ' = NULL');
+            }
+
+            $this->_db->setQuery($query)->execute();
+        }
+
         return true;
 
     }

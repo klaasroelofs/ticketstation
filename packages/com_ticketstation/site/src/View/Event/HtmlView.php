@@ -46,7 +46,10 @@ class HtmlView extends BaseHtmlView {
             $app->redirect(Route::_('index.php?option=com_ticketstation&view=upcoming' . ($itemid ? '&Itemid=' . $itemid : '')));
         }
 
-        JsonLd::single($items, $childs ?: [], $config, JsonLd::currency());
+        // A ticket only the visitor's early access code opens up isn't announced to search engines.
+        if (empty($items->early_access)) {
+            JsonLd::single($items, array_filter($childs ?: [], fn ($child) => empty($child->early_access)), $config, JsonLd::currency());
+        }
 
         ## Starting a session.
         $session = $app->getSession();

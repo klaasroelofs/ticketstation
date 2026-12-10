@@ -19,6 +19,7 @@ use Joomla\CMS\Router\Route;
 use Ticketstation\Component\Ticketstation\Administrator\Helper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Amount;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
@@ -187,9 +188,13 @@ class OrderController extends BaseController
 
         // Saving the order rows, all or nothing, while the capacity still allows it; another
         // customer may have taken the last tickets since the check above.
-        if ( ! Availability::reserve((int) $this->id, (int) $this->amount, fn () => $models->store($post)))
+        // With an early access code the code goes on the order along with the tickets, and its ticket
+        // caps are checked in the same go (see EarlyAccess::reserve()).
+        $store = fn () => Availability::reserve((int) $this->id, (int) $this->amount, fn () => $models->store($post));
+
+        if ( ! EarlyAccess::reserve((int) $this->id, (int) $this->amount, (int) $this->ordercode, $store))
         {
-            $this->showMessage('ts-alert ts-alert--danger', Text::_('COM_TICKETSTATION_EVENT_SOLD_OUT'));
+            $this->showMessage('ts-alert ts-alert--danger', EarlyAccess::$error !== '' ? EarlyAccess::$error : Text::_('COM_TICKETSTATION_EVENT_SOLD_OUT'));
         }
 
         // The last ones are in the basket now: the page turns the ticket's button into the waiting

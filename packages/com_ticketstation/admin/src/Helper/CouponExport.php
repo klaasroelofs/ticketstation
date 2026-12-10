@@ -57,9 +57,11 @@ class CouponExport
             $perCode  = $unique ? (int) $coupon->code_limit : (int) $coupon->coupon_limit;
             $atLimit  = (int) $coupon->coupon_limit > 0 && Coupon::couponUsage((int) $coupon->coupon_id) >= (int) $coupon->coupon_limit;
             $expired  = !empty($coupon->coupon_valid_to) && $coupon->coupon_valid_to < $today;
-            $discount = (int) $coupon->coupon_type === 1
+            $discount = (int) $coupon->coupon_type === EarlyAccess::TYPE_NONE
+                ? Text::_('COM_TICKETSTATION_COUPON_TYPE_NONE')
+                : ((int) $coupon->coupon_type === 1
                 ? (float) $coupon->coupon_discount . '%'
-                : ($format === 'xlsx' ? (float) $coupon->coupon_discount : Price::plain($coupon->coupon_discount));
+                : ($format === 'xlsx' ? (float) $coupon->coupon_discount : Price::plain($coupon->coupon_discount)));
 
             foreach (self::codes($coupon) as $code)
             {

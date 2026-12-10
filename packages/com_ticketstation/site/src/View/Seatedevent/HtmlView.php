@@ -57,7 +57,10 @@ class HtmlView extends BaseHtmlView {
             $app->redirect(Route::_('index.php?option=com_ticketstation&view=upcoming' . ($itemid ? '&Itemid=' . $itemid : '')));
         }
 
-        JsonLd::single($ticketdetails, [], $config, JsonLd::currency());
+        // A ticket only the visitor's early access code opens up isn't announced to search engines.
+        if (empty($ticketdetails->early_access)) {
+            JsonLd::single($ticketdetails, [], $config, JsonLd::currency());
+        }
 
         ## Every seat of the chart: free seats and section seats.
         $items	= $this->get('seats');

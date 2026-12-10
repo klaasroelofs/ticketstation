@@ -51,9 +51,12 @@ class HtmlView extends BaseHtmlView {
             $events = [];
         }
 
-        if ($items)
+        // Tickets only the visitor's early access code opens up aren't announced to search engines.
+        $public = array_values(array_filter($items ?: [], fn ($item) => empty($item->early_access)));
+
+        if ($public)
         {
-            JsonLd::listing($items, $this->config, JsonLd::currency());
+            JsonLd::listing($public, $this->config, JsonLd::currency());
         }
 
         ## Starting a session.

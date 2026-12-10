@@ -14,6 +14,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Price;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
@@ -89,6 +90,20 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                                 <?php if (trim((string) ($row->coupon_tickets ?? '')) !== '') { ?>
                                     <div class="small text-muted"><?php echo Text::plural('COM_TICKETSTATION_COUPON_TICKETS_N', count(array_filter(explode(',', $row->coupon_tickets)))); ?></div>
                                 <?php } ?>
+                                <?php if ((int) $row->early_access === 1) { ?>
+                                    <?php $earlyUsed = EarlyAccess::ticketsUsed($row); ?>
+                                    <div class="small">
+                                        <span class="badge bg-info"><?= Text::_('COM_TICKETSTATION_COUPONS_EARLY_ACCESS'); ?></span>
+                                        <?php if (!empty($row->access_from)) { ?>
+                                            <span class="text-muted"><?= Text::sprintf('COM_TICKETSTATION_COUPONS_EARLY_ACCESS_FROM', Date::display($row->access_from, $this->config->dateformat . ' H:i')); ?></span>
+                                        <?php } ?>
+                                    </div>
+                                    <div class="small text-muted">
+                                        <?= (int) $row->max_tickets_total > 0
+                                            ? Text::sprintf('COM_TICKETSTATION_COUPONS_EARLY_ACCESS_TICKETS', $earlyUsed, (int) $row->max_tickets_total)
+                                            : Text::sprintf('COM_TICKETSTATION_COUPONS_EARLY_ACCESS_TICKETS_NOLIMIT', $earlyUsed); ?>
+                                    </div>
+                                <?php } ?>
                             </td>
                             <td>
                                 <?php if ((int) $row->unique_codes === 1) { ?>
@@ -101,7 +116,9 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
                                 <?php } ?>
                             </td>
                             <td class="small d-none d-md-table-cell text-center">
-                                <?php if ($row->coupon_type == 1){
+                                <?php if ($row->coupon_type == 2){
+                                    echo Text::_('COM_TICKETSTATION_COUPON_TYPE_NONE');
+                                }elseif ($row->coupon_type == 1){
                                     echo $row->coupon_discount.'%';
                                 }else{
                                     echo Price::format($row->coupon_discount, $this->config->valuta);

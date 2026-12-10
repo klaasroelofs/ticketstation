@@ -1,0 +1,416 @@
+<?php
+/**
+ * @package     Ticketstation
+ * @subpackage  com_ticketstation
+ *
+ * @copyright   Copyright (C) 2026 Klaas Roelofs. All rights reserved.
+ * @license     GNU General Public License version 3; see LICENSE
+ */
+
+namespace Ticketstation\Component\Ticketstation\Administrator\Helper;
+
+defined('_JEXEC') or die;
+
+use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
+
+/**
+ * Early access: a coupon with early_access = 1 lets the holder of one of its codes buy its events
+ * and tickets before they are on sale for everyone, from access_from on.
+ *
+ * - The customer enters the code once (enter()); it is kept in the session, one code at a time,
+ *   as an order also carries one coupon only.
+ * - unlocks() says whether the code opens up a ticket; Shop::sells() and the page models let such
+ *   a ticket through as if it were published. A ticket past its end or its sales stop is never
+ *   opened up again.
+ * - The code counts as used once it is on the order (ordertotals), which reserve() sees to when a
+ *   ticket the code is valid for goes into the basket, with its discount, if it has one. There too
+ *   the ticket caps of the coupon are checked (max_tickets_code, max_tickets_total), as long as the
+ *   ticket is not on sale for everyone, under the same lock per coupon as Coupon::check().
+ */
+final class EarlyAccess
+{
+    public const SESSION = 'com_ticketstation.early_access';
+
+    /** Discount type of a coupon that gives access only */
+    public const TYPE_NONE = 2;
+
+    /** The reason reserve() refused, as a translated message; empty when the store itself failed */
+    public static string $error = '';
+
+    /** @var array|null  per request: [code, coupon|null, ticket ids] */
+    private static ?array $cache = null;
+
+    /**
+     * The code in the session, as stored (capitals), or ''.
+     */
+    public static function code(): string
+    {
+        return (string) Factory::getApplication()->getSession()->get(self::SESSION, '');
+    }
+
+    /**
+     * Keeps a code in the session when it gives early access now. Returns '' when it does, or
+     * else the translated reason it doesn't; the session then keeps the code it had.
+     */
+    public static function enter(string $code): string
+    {
+        $coupon = Coupon::find($code);
+        $reason = self::refusal($coupon);
+
+        // A code whose uses are gone gives no access, unless it is on the basket's order already.
+        if ($reason === '') {
+            $onOrder = OrderTotals::coupon((int) Factory::getApplication()->getSession()->get('ordercode'));
+
+            if (!$onOrder || (string) $onOrder->coupon !== Coupon::normalise($code)) {
+                $reason = self::usedUp($coupon, Coupon::normalise($code));
+            }
+        }
+
+        if ($reason === '') {
+            Factory::getApplication()->getSession()->set(self::SESSION, Coupon::normalise($code));
+            self::reset();
+        }
+
+        return $reason;
+    }
+
+    /**
+     * Takes the code out of the session.
+     */
+    public static function forget(): void
+    {
+        Factory::getApplication()->getSession()->clear(self::SESSION);
+        self::reset();
+    }
+
+    /**
+     * The coupon of the code in the session, while it gives access; null otherwise.
+     */
+    public static function coupon(): ?object
+    {
+        return self::state()[1];
+    }
+
+    /**
+     * The tickets the code in the session opens up at this moment.
+     *
+     * @return  int[]
+     */
+    public static function tickets(): array
+    {
+        return self::state()[2];
+    }
+
+    public static function unlocks(int $ticketid): bool
+    {
+        return in_array($ticketid, self::tickets(), true);
+    }
+
+    /**
+     * Whether this ticket can only be bought through early access: the code opens it up, and it
+     * is not on sale for everyone (the ticket, its parent or its event unpublished).
+     */
+    public static function onlyThrough(int $ticketid): bool
+    {
+        return self::unlocks($ticketid) && !self::onSale($ticketid);
+    }
+
+    /**
+     * Whether a ticket is on sale for everyone: it, its parent (for a child ticket) and its event
+     * are published.
+     */
+    public static function onSale(int $ticketid): bool
+    {
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select('COUNT(*)')
+            ->from($db->quoteName('#__ticketstation_tickets', 't'))
+            ->join('INNER', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('e.eventid') . ' = ' . $db->quoteName('t.eventid'))
+            ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 'p') . ' ON ' . $db->quoteName('p.ticketid') . ' = ' . $db->quoteName('t.parent'))
+            ->where($db->quoteName('t.ticketid') . ' = ' . $ticketid)
+            ->where($db->quoteName('t.published') . ' = 1')
+            ->where($db->quoteName('e.published') . ' = 1')
+            ->where('(' . $db->quoteName('t.parent') . ' = 0 OR ' . $db->quoteName('p.published') . ' = 1)');
+
+        $db->setQuery($query);
+
+        return (int) $db->loadResult() > 0;
+    }
+
+    /**
+     * The tickets the code opens up as an SQL condition on a ticket id column, e.g. "a.ticketid";
+     * "0" without a code.
+     */
+    public static function sql(string $column): string
+    {
+        $ids = self::tickets();
+
+        return $ids ? '(' . $column . ' IN (' . implode(',', $ids) . '))' : '0';
+    }
+
+    /**
+     * Whether the code in the session and the coupon allow these tickets to be added; and when
+     * they do, adds them ($store) and puts the code on the order if it isn't yet, so its use and
+     * its discount count. Tickets the code isn't valid for are just stored.
+     *
+     * @param   callable  $store  saves the order rows; returns whether it did
+     *
+     * @return  bool  false with $error set when the code refuses, or with $error empty when $store failed
+     */
+    public static function reserve(int $ticketid, int $amount, int $ordercode, callable $store): bool
+    {
+        self::$error = '';
+        $coupon      = self::coupon();
+
+        if (!$coupon || !in_array($ticketid, Coupon::couponTickets($coupon), true)) {
+            return (bool) $store();
+        }
+
+        $code      = self::code();
+        $early     = self::onlyThrough($ticketid);
+        $onOrder   = OrderTotals::coupon($ordercode);
+        $applied   = $onOrder && (string) $onOrder->coupon === $code;
+
+        // Another code on the order: a ticket on sale for everyone can still be bought (without
+        // this code's discount), a ticket in early access can't.
+        if ($onOrder && !$applied) {
+            if ($early) {
+                self::$error = Text::sprintf('COM_TICKETSTATION_EARLY_ACCESS_OTHER_COUPON', $onOrder->coupon);
+
+                return false;
+            }
+
+            return (bool) $store();
+        }
+
+        $db   = Factory::getContainer()->get('DatabaseDriver');
+        $lock = $db->getPrefix() . 'ts_coupon_' . (int) $coupon->coupon_id;
+
+        $db->setQuery('SELECT GET_LOCK(' . $db->quote($lock) . ', 10)');
+
+        if ((int) $db->loadResult() !== 1) {
+            self::$error = Text::_('COM_TICKETSTATION_COUPON_BUSY');
+
+            return false;
+        }
+
+        try {
+            // Putting the code on the order uses it once: check its limits as Coupon::check() does.
+            $limited = !$applied && self::usedUp($coupon, $code);
+
+            if ($limited && $early) {
+                self::$error = $limited;
+
+                return false;
+            }
+
+            if ($early) {
+                $refusal = self::capRefusal($coupon, $code, $amount);
+
+                if ($refusal !== '') {
+                    self::$error = $refusal;
+
+                    return false;
+                }
+            }
+
+            if (!$store()) {
+                return false;
+            }
+
+            if (!$applied && !$limited) {
+                OrderTotals::setCoupon($ordercode, $code, (int) $coupon->coupon_type, (float) $coupon->coupon_discount, implode(',', Coupon::couponTickets($coupon)));
+            }
+        } finally {
+            $db->setQuery('SELECT RELEASE_LOCK(' . $db->quote($lock) . ')');
+            $db->loadResult();
+        }
+
+        Coupon::refresh($ordercode);
+
+        return true;
+    }
+
+    /**
+     * The tickets bought with one code, or with all codes of the coupon ($code null), counted
+     * over the tickets the coupon is valid for, in the mode the shop is in.
+     */
+    public static function ticketsUsed(object $coupon, ?string $code = null): int
+    {
+        $tickets = Coupon::couponTickets($coupon);
+
+        if (!$tickets) {
+            return 0;
+        }
+
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $codes = $code !== null ? $db->quote($code) : self::codesSql($coupon);
+
+        $db->setQuery('SELECT COUNT(*) FROM #__ticketstation_orders AS o'
+            . ' INNER JOIN #__ticketstation_ordertotals AS ot ON ot.ordercode = o.ordercode'
+            . ' WHERE ot.coupon IN (' . $codes . ')'
+            . ' AND o.ticketid IN (' . implode(',', $tickets) . ')'
+            . ' AND ' . TestData::condition('o.test'));
+
+        return (int) $db->loadResult();
+    }
+
+    /**
+     * How many more tickets the code in the session may still buy in early access, or null when
+     * there is no cap.
+     */
+    public static function ticketsLeft(): ?int
+    {
+        $coupon = self::coupon();
+
+        if (!$coupon) {
+            return null;
+        }
+
+        $left = [];
+
+        if ((int) $coupon->max_tickets_code > 0) {
+            $left[] = (int) $coupon->max_tickets_code - self::ticketsUsed($coupon, self::code());
+        }
+
+        if ((int) $coupon->max_tickets_total > 0) {
+            $left[] = (int) $coupon->max_tickets_total - self::ticketsUsed($coupon);
+        }
+
+        return $left ? max(0, min($left)) : null;
+    }
+
+    /**
+     * Forgets what was looked up during this request (after a change of the code or the coupons).
+     */
+    public static function reset(): void
+    {
+        self::$cache = null;
+    }
+
+    /**
+     * Why a coupon (Coupon::find()) gives no early access now, translated; '' when it does.
+     */
+    private static function refusal(?object $coupon): string
+    {
+        if (!$coupon || (int) ($coupon->code_published ?? 1) !== 1 || (int) ($coupon->early_access ?? 0) !== 1) {
+            return Text::_('COM_TICKETSTATION_EARLY_ACCESS_INVALID');
+        }
+
+        if (!empty($coupon->coupon_valid_to) && $coupon->coupon_valid_to < Date::localNow('Y-m-d')) {
+            return Text::_('COM_TICKETSTATION_COUPON_EXPIRED');
+        }
+
+        if (!empty($coupon->access_from) && $coupon->access_from > Date::localNow()) {
+            return Text::sprintf('COM_TICKETSTATION_EARLY_ACCESS_NOT_YET', Date::display($coupon->access_from, Text::_('DATE_FORMAT_LC2'), true));
+        }
+
+        return '';
+    }
+
+    /**
+     * Why putting the code on another order is refused, translated: its own uses or those of the
+     * coupon are used up; '' when it can still be used.
+     */
+    private static function usedUp(object $coupon, string $code): string
+    {
+        if ((int) $coupon->unique_codes === 1 && (int) $coupon->code_limit > 0 && Coupon::usage($code) >= (int) $coupon->code_limit) {
+            return Text::_('COM_TICKETSTATION_COUPON_CODE_USED');
+        }
+
+        if ((int) $coupon->coupon_limit > 0 && Coupon::couponUsage((int) $coupon->coupon_id) >= (int) $coupon->coupon_limit) {
+            return Text::_('COM_TICKETSTATION_COUPON_WAS_LIMITED');
+        }
+
+        return '';
+    }
+
+    /**
+     * Why $amount more tickets would go over a ticket cap of the coupon, translated; '' when they
+     * fit.
+     */
+    private static function capRefusal(object $coupon, string $code, int $amount): string
+    {
+        $left  = null;
+        $total = null;
+
+        if ((int) $coupon->max_tickets_code > 0) {
+            $left = (int) $coupon->max_tickets_code - self::ticketsUsed($coupon, $code);
+        }
+
+        if ((int) $coupon->max_tickets_total > 0) {
+            $total = (int) $coupon->max_tickets_total - self::ticketsUsed($coupon);
+            $left  = $left === null ? $total : min($left, $total);
+        }
+
+        if ($left === null || $amount <= $left) {
+            return '';
+        }
+
+        if ($left > 0) {
+            return Text::plural('COM_TICKETSTATION_EARLY_ACCESS_TICKETS_LEFT', $left);
+        }
+
+        // Nothing left for anyone, or nothing left for this code.
+        return Text::_($total !== null && $total <= 0 ? 'COM_TICKETSTATION_EARLY_ACCESS_SOLD_OUT' : 'COM_TICKETSTATION_EARLY_ACCESS_NO_TICKETS_LEFT');
+    }
+
+    /**
+     * The codes of a coupon as an SQL list: its own code, or a subquery of its unique codes.
+     */
+    private static function codesSql(object $coupon): string
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        return (int) $coupon->unique_codes === 1
+            ? 'SELECT eacc.code FROM #__ticketstation_coupon_codes AS eacc WHERE eacc.coupon_id = ' . (int) $coupon->coupon_id
+            : $db->quote((string) $coupon->coupon_code);
+    }
+
+    /**
+     * [code, coupon, ticket ids] for the code in the session, looked up once per request (and
+     * again when the code changes).
+     */
+    private static function state(): array
+    {
+        $code = self::code();
+
+        if (self::$cache !== null && self::$cache[0] === $code) {
+            return self::$cache;
+        }
+
+        $coupon  = $code === '' ? null : Coupon::find($code);
+        $coupon  = $coupon && self::refusal($coupon) === '' ? $coupon : null;
+        $tickets = $coupon ? self::openTickets($coupon) : [];
+
+        return self::$cache = [$code, $coupon, $tickets];
+    }
+
+    /**
+     * The tickets of a coupon that early access opens up: not past their end or sales stop.
+     *
+     * @return  int[]
+     */
+    private static function openTickets(object $coupon): array
+    {
+        $ids = Coupon::couponTickets($coupon);
+
+        if (!$ids) {
+            return [];
+        }
+
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $now   = $db->quote(Date::localNow());
+        $query = $db->getQuery(true)
+            ->select($db->quoteName('ticketid'))
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->whereIn($db->quoteName('ticketid'), $ids)
+            ->where('NOT ' . Ticketstarter::endedSql($db))
+            ->where('NOT (' . $db->quoteName('use_sale_stop') . ' = 1 AND ' . $db->quoteName('sale_stop') . ' < ' . $now . ')');
+
+        $db->setQuery($query);
+
+        return array_map('intval', $db->loadColumn());
+    }
+}

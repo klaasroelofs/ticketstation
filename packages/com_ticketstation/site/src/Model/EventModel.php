@@ -13,6 +13,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
@@ -44,12 +45,13 @@ class EventModel extends BaseDatabaseModel
         $db = Factory::getContainer()->get('DatabaseDriver');
 
         $query = $db->getQuery(true)
-            ->select(['a.*', 'b.eventname', 'b.eventdescription', 'b.eventdate', 'b.closingdate', 'v.*', 'v.id AS vid', 'a.published AS ticketpublished', 'b.published AS eventpublished'])
+            ->select(['a.*', 'b.eventname', 'b.eventdescription', 'b.eventdate', 'b.closingdate', 'v.*', 'v.id AS vid'])
+            // A ticket the visitor's early access code opens up counts as published here.
+            ->select(self::publishedColumns('a', 'b'))
             ->from($db->quoteName('#__ticketstation_tickets', 'a'))
             ->join('LEFT', $db->quoteName('#__ticketstation_events', 'b') . ' ON ' . $db->quoteName('a.eventid') . ' = ' . $db->quoteName('b.eventid'))
             ->join('LEFT', $db->quoteName('#__ticketstation_venues', 'v') . ' ON ' . $db->quoteName('a.venue') . ' = ' . $db->quoteName('v.id'))
-            ->where($db->quoteName('a.published') . " = 1")
-            ->where($db->quoteName('b.published') . " = 1")
+            ->where('((a.published = 1 AND b.published = 1) OR ' . EarlyAccess::sql('a.ticketid') . ')')
             ->where($db->quoteName('a.ticketid') . " = " . (int) $this->id);
 
         $db->setQuery($query);
@@ -69,12 +71,12 @@ class EventModel extends BaseDatabaseModel
         $db = Factory::getContainer()->get('DatabaseDriver');
 
         $query = $db->getQuery(true)
-            ->select(['a.*', 'a.published AS ticketpublished', 'b.published AS eventpublished'])
+            ->select(['a.*'])
+            ->select(self::publishedColumns('a', 'b'))
             ->from($db->quoteName('#__ticketstation_tickets', 'a'))
             ->join('LEFT', $db->quoteName('#__ticketstation_events', 'b') . ' ON ' . $db->quoteName('a.eventid') . ' = ' . $db->quoteName('b.eventid'))
             ->where($db->quoteName('a.parent') . " = " . (int) $this->id)
-            ->where($db->quoteName('a.published') . " = 1")
-            ->where($db->quoteName('b.published') . " = 1")
+            ->where('((a.published = 1 AND b.published = 1) OR ' . EarlyAccess::sql('a.ticketid') . ')')
             ->order('a.ticketcode ASC');
 
         $db->setQuery($query);
@@ -112,5 +114,23 @@ class EventModel extends BaseDatabaseModel
         $data = $db->loadResult();
 
         return $data;
+    }
+
+    /**
+     * ticketpublished and eventpublished (1 also for a ticket the visitor's early access code
+     * opens up, with its event) and early_access (1 when that is the only reason it can be
+     * bought), for the ticket alias $t and event alias $e.
+     *
+     * @return  string[]
+     */
+    public static function publishedColumns(string $t, string $e): array
+    {
+        $open = EarlyAccess::sql($t . '.ticketid');
+
+        return [
+            'CASE WHEN ' . $open . ' THEN 1 ELSE ' . $t . '.published END AS ticketpublished',
+            'CASE WHEN ' . $open . ' THEN 1 ELSE ' . $e . '.published END AS eventpublished',
+            'CASE WHEN ' . $open . ' AND NOT (' . $t . '.published = 1 AND ' . $e . '.published = 1) THEN 1 ELSE 0 END AS early_access',
+        ];
     }
 }

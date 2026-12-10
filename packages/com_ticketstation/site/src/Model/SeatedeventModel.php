@@ -12,6 +12,7 @@ namespace Ticketstation\Component\Ticketstation\Site\Model;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanSettings;
 
@@ -54,12 +55,13 @@ class SeatedeventModel extends BaseDatabaseModel {
         $db = Factory::getContainer()->get('DatabaseDriver');
 
         $query = $db->getQuery(true)
-            ->select(['a.*', 'b.eventname', 'b.eventdescription', 'b.eventdate', 'b.closingdate', 'v.*', 'v.id AS vid', 'a.published'])
+            ->select(['a.*', 'b.eventname', 'b.eventdescription', 'b.eventdate', 'b.closingdate', 'v.*', 'v.id AS vid'])
+            // A ticket the visitor's early access code opens up counts as published here.
+            ->select(EventModel::publishedColumns('a', 'b'))
             ->from($db->quoteName('#__ticketstation_tickets', 'a'))
             ->join('LEFT', $db->quoteName('#__ticketstation_events', 'b') . ' ON ' . $db->quoteName('a.eventid') . ' = ' . $db->quoteName('b.eventid'))
             ->join('LEFT', $db->quoteName('#__ticketstation_venues', 'v') . ' ON ' . $db->quoteName('a.venue') . ' = ' . $db->quoteName('v.id'))
-            ->where($db->quoteName('a.published') . " = 1")
-            ->where($db->quoteName('b.published') . " = 1")
+            ->where('((a.published = 1 AND b.published = 1) OR ' . EarlyAccess::sql('a.ticketid') . ')')
             ->where($db->quoteName('a.ticketid') . " = " . (int) $this->ticketid);
 
         $db->setQuery($query);

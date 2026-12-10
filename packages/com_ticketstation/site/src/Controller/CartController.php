@@ -26,6 +26,9 @@ class CartController extends BaseController
 {
     private $ordercode;
 
+    /** The note the customer typed (saveRemark()) */
+    private $remark;
+
     function __construct()
     {
         parent::__construct();

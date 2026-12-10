@@ -126,8 +126,9 @@ class Shop
 
     /**
      * Whether the current visitor may order the given ticket on the website: the shop is open
-     * to them, the ticket and its event are published, as on the ticket page itself, and it
-     * can be paid for (see canPay()).
+     * to them, the ticket and its event are published (or the visitor's early access code opens
+     * the ticket up, see EarlyAccess), as on the ticket page itself, and it can be paid for (see
+     * canPay()).
      */
     public static function sells(int $ticketid): bool
     {
@@ -146,7 +147,7 @@ class Shop
 
         $db->setQuery($query);
 
-        return (int) $db->loadResult() > 0;
+        return (int) $db->loadResult() > 0 || EarlyAccess::unlocks($ticketid);
     }
 
     /**

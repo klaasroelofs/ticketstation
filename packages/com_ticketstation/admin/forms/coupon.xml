@@ -99,6 +99,7 @@
                 >
                 <option value="0">COM_TICKETSTATION_AMOUNT</option>
                 <option value="1">COM_TICKETSTATION_PERCENT</option>
+                <option value="2">COM_TICKETSTATION_COUPON_TYPE_NONE</option>
         </field>
         <field
                 name="coupon_discount"
@@ -106,6 +107,7 @@
                 label="COM_TICKETSTATION_COUPON_DISCOUNT"
                 description="COM_TICKETSTATION_COUPON_DISCOUNT_DESC"
                 class="form-control"
+                showon="coupon_type!:2"
         />
 
         <field
@@ -125,6 +127,49 @@
                 layout="joomla.form.field.groupedlist-fancy-select"
                 multiple="true"
                 hint="COM_TICKETSTATION_COUPON_TICKETS_ALL"
+        />
+        <field
+                name="early_access"
+                type="radio"
+                label="COM_TICKETSTATION_COUPON_EARLY_ACCESS"
+                description="COM_TICKETSTATION_COUPON_EARLY_ACCESS_DESC"
+                layout="joomla.form.field.radio.switcher"
+                default="0"
+                filter="integer"
+                >
+                <option value="0">JNO</option>
+                <option value="1">JYES</option>
+        </field>
+        <field
+                name="access_from"
+                type="calendar"
+                label="COM_TICKETSTATION_COUPON_ACCESS_FROM"
+                description="COM_TICKETSTATION_COUPON_ACCESS_FROM_DESC"
+                showtime="true"
+                filter="none"
+                format="%d-%m-%Y %H:%M"
+                filterformat="d-m-Y H:i"
+                showon="early_access:1"
+        />
+        <field
+                name="max_tickets_code"
+                type="number"
+                label="COM_TICKETSTATION_COUPON_MAX_TICKETS_CODE"
+                description="COM_TICKETSTATION_COUPON_MAX_TICKETS_CODE_DESC"
+                class="form-control"
+                min="0"
+                default="0"
+                showon="early_access:1[AND]unique_codes:1"
+        />
+        <field
+                name="max_tickets_total"
+                type="number"
+                label="COM_TICKETSTATION_COUPON_MAX_TICKETS_TOTAL"
+                description="COM_TICKETSTATION_COUPON_MAX_TICKETS_TOTAL_DESC"
+                class="form-control"
+                min="0"
+                default="0"
+                showon="early_access:1"
         />
 
     </fieldset>

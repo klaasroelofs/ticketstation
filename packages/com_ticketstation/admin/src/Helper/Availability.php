@@ -60,7 +60,8 @@ class Availability
         }
 
         foreach ($children as $child) {
-            if ($child->published == 1) {
+            // A variant the visitor's early access code opens up counts as published.
+            if ($child->published == 1 || EarlyAccess::unlocks((int) $child->ticketid)) {
                 $summary->available += self::remaining($child->starting_total_tickets, [(int) $child->ticketid]);
                 $summary->capacity  += (int) $child->starting_total_tickets;
             }

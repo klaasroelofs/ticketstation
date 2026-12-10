@@ -12,6 +12,7 @@ namespace Ticketstation\Component\Ticketstation\Site\Model;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\CMS\Pagination\Pagination;
 use Joomla\Database\DatabaseQuery;
@@ -76,15 +77,18 @@ class UpcomingModel extends BaseDatabaseModel {
                 'e.eventname', 't.ticketname', 'e.eventdescription', 't.show_seatplans', 'v.venue', 'v.city', 't.eventid',
                 't.enddate', 't.doors_open', 't.use_auto_publish', 't.publish_date_time', 't.use_sale_stop', 't.sale_stop', 'v.street', 'v.zipcode', 'v.website',
             ])
-            // Price range of the published variants (child tickets); NULL for a ticket without them.
-            ->select('(SELECT MIN(c.ticketprice) FROM #__ticketstation_tickets AS c WHERE c.parent = t.ticketid AND c.published = 1) AS variant_min_price')
-            ->select('(SELECT MAX(c.ticketprice) FROM #__ticketstation_tickets AS c WHERE c.parent = t.ticketid AND c.published = 1) AS variant_max_price')
+            // Price range of the published variants (child tickets), or those the visitor's early access
+            // code opens up; NULL for a ticket without them.
+            ->select('(SELECT MIN(c.ticketprice) FROM #__ticketstation_tickets AS c WHERE c.parent = t.ticketid AND (c.published = 1 OR ' . EarlyAccess::sql('c.ticketid') . ')) AS variant_min_price')
+            ->select('(SELECT MAX(c.ticketprice) FROM #__ticketstation_tickets AS c WHERE c.parent = t.ticketid AND (c.published = 1 OR ' . EarlyAccess::sql('c.ticketid') . ')) AS variant_max_price')
             ->from($db->quoteName('#__ticketstation_tickets', 't'))
             ->join('LEFT', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('t.eventid') . ' = ' . $db->quoteName('e.eventid'))
             ->join('LEFT', $db->quoteName('#__ticketstation_venues', 'v') . ' ON ' . $db->quoteName('t.venue') . ' = ' . $db->quoteName('v.id'))
+            // Plus the tickets the visitor's early access code opens up (early_access = 1 when
+            // that is the only reason they are listed).
+            ->select('CASE WHEN ' . EarlyAccess::sql('t.ticketid') . ' AND NOT (t.published = 1 AND e.published = 1) THEN 1 ELSE 0 END AS early_access')
             ->where($db->quoteName('parent') . " = 0")
-            ->where($db->quoteName('t.published') . " = 1")
-            ->where($db->quoteName('e.published') . " = 1")
+            ->where('((t.published = 1 AND e.published = 1) OR ' . EarlyAccess::sql('t.ticketid') . ')')
             ->order('t.startdate ASC');
 
         return $query;
@@ -140,9 +144,10 @@ class UpcomingModel extends BaseDatabaseModel {
             ])
             // Whether any ticket is on sale: an event without one gets a note instead of an empty card.
             ->select('(SELECT COUNT(*) FROM #__ticketstation_tickets AS pt WHERE pt.eventid = e.eventid'
-                . ' AND pt.parent = 0 AND pt.published = 1) AS published_tickets')
+                . ' AND pt.parent = 0 AND ((pt.published = 1 AND e.published = 1) OR ' . EarlyAccess::sql('pt.ticketid') . ')) AS published_tickets')
             ->from($db->quoteName('#__ticketstation_events', 'e'))
-            ->where($db->quoteName('e.published') . " = 1")
+            // Also an unpublished event with a ticket the visitor's early access code opens up.
+            ->where('(e.published = 1 OR EXISTS (SELECT 1 FROM #__ticketstation_tickets AS et WHERE et.eventid = e.eventid AND ' . EarlyAccess::sql('et.ticketid') . '))')
             ->order('e.eventdate ASC');
 
         $db->setQuery($query);
@@ -185,6 +190,8 @@ class UpcomingModel extends BaseDatabaseModel {
             ->where($db->quoteName('startdate') . ' > '. $db->quote($now))
             ->where($db->quoteName('startdate') . ' < '. $db->quote($horizon))
             ->where($db->quoteName('closingdate') . ' > '. $db->quote($now))
+            // Not counted down when the visitor's early access code already opens it up.
+            ->where('NOT EXISTS (SELECT 1 FROM #__ticketstation_tickets AS et WHERE et.eventid = #__ticketstation_events.eventid AND ' . EarlyAccess::sql('et.ticketid') . ')')
             ->order('eventdate ASC');
 
         $db->setQuery($query);
@@ -224,6 +231,8 @@ class UpcomingModel extends BaseDatabaseModel {
             ->where($db->quoteName('t.publish_date_time') . ' > ' . $db->quote($now))
             ->where($db->quoteName('t.publish_date_time') . ' < ' . $db->quote($horizon))
             ->where('NOT ' . Ticketstarter::endedSql($db, 't.enddate'))
+            // Not announced when the visitor's early access code already opens it up.
+            ->where('NOT ' . EarlyAccess::sql('t.ticketid'))
             ->order('t.publish_date_time ASC');
 
         $db->setQuery($query);
