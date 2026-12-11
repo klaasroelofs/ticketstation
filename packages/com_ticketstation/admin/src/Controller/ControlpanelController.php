@@ -22,6 +22,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DashboardData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ReleaseNotes;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 
 /**
@@ -125,6 +126,16 @@ class ControlpanelController extends BaseController {
         }
 
         $this->setRedirect($link, Text::plural('COM_TICKETSTATION_DEMO_REMOVED', $result->removed));
+    }
+
+    /**
+     * Hides the "What's new" message after an update, for every administrator.
+     */
+    public function dismissWhatsNew()
+    {
+        ReleaseNotes::dismiss();
+
+        $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation');
     }
 
     /**

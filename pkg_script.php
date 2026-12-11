@@ -92,6 +92,8 @@ class pkg_ticketstationInstallerScript extends InstallerScript
         // check reports its columns against the old update files. Removed once its settings are safe.
         $this->dropOldMollieTable($db);
 
+        $this->rememberUpdatedFrom($db, $parent);
+
         $file = $parent->getParent()->getPath('source') . '/release-notes.md';
 
         if (is_file($file)) {
@@ -105,6 +107,52 @@ class pkg_ticketstationInstallerScript extends InstallerScript
         }
 
         return true;
+    }
+
+    /**
+     * Remembers which version an update came from, in the parameters of the package (Joomla keeps
+     * them on every update, and a package has no options screen that could overwrite them). The
+     * control panel then shows the release notes of every version since (Helper\ReleaseNotes),
+     * until an administrator dismisses them. Updates that follow before that keep the oldest
+     * version, so no notes are skipped.
+     */
+    private function rememberUpdatedFrom($db, $parent)
+    {
+        $newVersion = (string) ($parent->getManifest()->version ?? '');
+
+        if ($this->oldVersion === null || $newVersion === '' || version_compare($this->oldVersion, $newVersion, '>=')) {
+            return;
+        }
+
+        try {
+            $row = $db->setQuery(
+                $db->getQuery(true)
+                    ->select($db->quoteName(['extension_id', 'params']))
+                    ->from($db->quoteName('#__extensions'))
+                    ->where($db->quoteName('type') . ' = ' . $db->quote('package'))
+                    ->where($db->quoteName('element') . ' = ' . $db->quote('pkg_ticketstation'))
+            )->loadObject();
+
+            if (!$row) {
+                return;
+            }
+
+            $params  = json_decode((string) $row->params, true) ?: [];
+            $pending = (string) ($params['updated_from'] ?? '');
+
+            if ($pending === '' || version_compare($this->oldVersion, $pending, '<')) {
+                $params['updated_from'] = $this->oldVersion;
+            }
+
+            $db->setQuery(
+                $db->getQuery(true)
+                    ->update($db->quoteName('#__extensions'))
+                    ->set($db->quoteName('params') . ' = ' . $db->quote(json_encode($params)))
+                    ->where($db->quoteName('extension_id') . ' = ' . (int) $row->extension_id)
+            )->execute();
+        } catch (\Throwable $e) {
+            // Only a convenience: the release notes are on GitHub too
+        }
     }
 
     /**

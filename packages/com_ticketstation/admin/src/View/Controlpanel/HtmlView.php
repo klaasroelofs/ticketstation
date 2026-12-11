@@ -18,6 +18,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ReleaseNotes;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
 use Ticketstation\Component\Ticketstation\Administrator\Payment\ProviderRegistry;
@@ -79,6 +80,12 @@ class HtmlView extends BaseHtmlView {
     /** @var string  The name of the payment provider that takes payments, '' when online payments are off. */
     public $providerTitle = '';
 
+    /** @var string|null  The version the last update came from, while its message is not dismissed. */
+    public $updatedFrom = null;
+
+    /** @var object[]  The release notes since that version, newest first, see ReleaseNotes::since(). */
+    public $whatsNew = [];
+
     function display($tpl = null) {
 
         ToolbarHelper::title(Text::_('COM_TICKETSTATION_VIEW_CPANEL_TITLE'), 'icon-home');
@@ -113,6 +120,10 @@ class HtmlView extends BaseHtmlView {
         $this->demoEvents = DemoData::events();
         $this->demoCoupons = $this->demoEvents ? DemoData::couponCodes() : [];
         $this->ownEvents  = DemoData::ownEventCount();
+
+        // What's new since the version the last update came from, until someone dismisses it.
+        $this->updatedFrom = ReleaseNotes::updatedFrom();
+        $this->whatsNew    = $this->updatedFrom !== null ? ReleaseNotes::since($this->updatedFrom, (string) ($this->data['version'] ?? '')) : [];
 
         $this->attention    = $model->getAttention($this->config);
         $this->dailySales   = $model->getDailySales();

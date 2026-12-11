@@ -58,6 +58,7 @@ class AclGate
             // Example data makes and removes events, tickets and venues, and may switch test mode on
             'loaddemo'   => 'core.admin',
             'removedemo' => 'core.admin',
+            'dismisswhatsnew' => self::MANAGE,
         ],
         'docs' => [
             ''             => self::MANAGE,

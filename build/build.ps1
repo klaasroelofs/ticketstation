@@ -5,7 +5,7 @@
             pkg_ticketstation.xml
             pkg_script.php
             release-notes.md            (release-notes\<version>.md, when it exists)
-            packages\com_ticketstation.zip
+            packages\com_ticketstation.zip   (with admin\release-notes\<version>.md of every stable version)
             packages\mod_ticketstation_basket.zip
             packages\mod_ticketstation_dashboard.zip
             packages\mod_ticketstation_testmode.zip
@@ -177,6 +177,13 @@ try {
     $vendorStage = Join-Path $comStage 'site\vendor'
     Copy-Item -LiteralPath (Join-Path $RepoRoot 'THIRD-PARTY-NOTICES.md') $vendorStage
     Add-VendorLicenseLines $vendorStage
+    # The release notes of every stable version, for the "What's new" message on the control panel
+    # after an update (Helper\ReleaseNotes shows the ones since the version the site came from).
+    $notesStage = Join-Path $comStage 'admin\release-notes'
+    New-Item -ItemType Directory -Path $notesStage -Force | Out-Null
+    Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'release-notes') -Filter '*.md' |
+        Where-Object { $_.BaseName -match '^\d+\.\d+\.\d+$' } |
+        Copy-Item -Destination $notesStage
     $comVersion = Get-ManifestVersion (Join-Path $comStage 'ticketstation.xml')
     New-Zip $comStage (Join-Path $pkgRoot 'packages\com_ticketstation.zip')
 

@@ -15,6 +15,7 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DashboardData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Price;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\ReleaseNotes;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 
 // No direct access to this file
@@ -198,6 +199,33 @@ $sum28     = array_sum(array_column($this->dailySales, 'tickets'));
                     <li><a href="<?= $item->link; ?>" class="alert-link"><?= Text::plural($item->key, $item->count); ?></a></li>
                 <?php } ?>
             </ul>
+        </div>
+    <?php } ?>
+
+    <?php // WHAT'S NEW after an update: the release notes of every version since the old one (Helper\ReleaseNotes), until dismissed ?>
+    <?php if ($this->whatsNew) { ?>
+        <div class="alert alert-info ticketstation-cpanel-whatsnew" role="status">
+            <h2 class="alert-heading h5"><span class="fa fa-gift me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_CPANEL_WHATSNEW_TITLE') ?></h2>
+            <p class="mb-2"><?= Text::plural('COM_TICKETSTATION_CPANEL_WHATSNEW_INTRO', count($this->whatsNew), $this->escape($this->updatedFrom), $this->escape($this->data['version'] ?? '')) ?></p>
+            <details class="mb-3">
+                <summary class="fw-semibold"><?= Text::_('COM_TICKETSTATION_CPANEL_WHATSNEW_SHOW') ?></summary>
+                <div class="ticketstation-cpanel-whatsnew-notes mt-2 p-3 rounded border bg-body text-body" style="max-height: 32rem; overflow-y: auto;">
+                    <?php foreach ($this->whatsNew as $index => $notes) { ?>
+                        <section class="<?= $index > 0 ? 'border-top pt-3 mt-3' : ''; ?>">
+                            <h3 class="h4 mb-0"><?= Text::sprintf('COM_TICKETSTATION_CPANEL_WHATSNEW_VERSION', $this->escape($notes->version)) ?></h3>
+                            <?= $notes->html ?>
+                        </section>
+                    <?php } ?>
+                </div>
+            </details>
+            <form action="<?= Route::_('index.php?option=com_ticketstation&view=controlpanel'); ?>" method="post" class="d-flex flex-wrap align-items-center gap-3 m-0">
+                <input type="hidden" name="option" value="com_ticketstation" />
+                <input type="hidden" name="controller" value="controlpanel" />
+                <input type="hidden" name="task" value="dismissWhatsNew" />
+                <?= HTMLHelper::_('form.token'); ?>
+                <button type="submit" class="btn btn-sm btn-primary"><span class="fa fa-check me-1" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_CPANEL_WHATSNEW_DISMISS') ?></button>
+                <a href="<?= ReleaseNotes::RELEASES_URL ?>" class="alert-link" target="blank" rel="noopener noreferrer"><?= Text::_('COM_TICKETSTATION_CPANEL_ALL_RELEASES') ?></a>
+            </form>
         </div>
     <?php } ?>
 
@@ -531,6 +559,9 @@ $sum28     = array_sum(array_column($this->dailySales, 'tickets'));
                     <div class="mt-2">
                         <?= Text::_('COM_TICKETSTATION_VIEW_CPANEL_VERSION') ?> <strong><?= $this->data['version']; ?></strong>
                         &middot; <?= $this->data['creationDate']; ?>
+                    </div>
+                    <div>
+                        <a href="<?= ReleaseNotes::RELEASES_URL ?>" target="blank" rel="noopener noreferrer"><?= Text::_('COM_TICKETSTATION_CPANEL_ALL_RELEASES') ?></a>
                     </div>
                     <?php if ($this->update) { ?>
                         <?php $updateLabel = Text::sprintf('COM_TICKETSTATION_VIEW_CPANEL_UPDATE_AVAILABLE', $this->escape($this->update)); ?>
