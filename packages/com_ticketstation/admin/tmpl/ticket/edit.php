@@ -218,7 +218,18 @@ if(isset($this->item->ticketid))
                     'document.addEventListener("DOMContentLoaded",function(){'
                     . 'var box=document.querySelector(".ts-categories"),tips=' . $tips . ';if(!box){return;}'
                     . 'var set=function(){Object.keys(tips).forEach(function(s){box.querySelectorAll(s).forEach(function(b){b.title=tips[s];b.setAttribute("aria-label",tips[s]);});});};'
-                    . 'set();document.addEventListener("subform-row-add",set);});'
+                    . 'set();document.addEventListener("subform-row-add",set);'
+                    // The column Capacity only while the capacity is per category and there is no
+                    // seat plan, following the fields on the other tabs without saving first
+                    . 'var choice=document.getElementById("jform_counter_choice");'
+                    . 'var cap=function(){var seated=document.querySelector("input[name=\"jform[show_seatplans]\"]:checked");'
+                    . 'var show=choice&&choice.value==="1"&&!(seated&&seated.value==="1");'
+                    . 'var input=box.querySelector("input[name$=\"[starting_total_tickets]\"]");'
+                    . 'var cell=input&&input.closest("td");if(!cell){return;}var col=Array.prototype.indexOf.call(cell.parentNode.children,cell);'
+                    . 'box.querySelectorAll("table").forEach(function(t){if(t.closest(".field-calendar")){return;}'
+                    . 't.querySelectorAll(":scope>thead>tr,:scope>tbody>tr").forEach(function(r){if(r.children[col]){r.children[col].style.display=show?"":"none";}});});};'
+                    . 'cap();document.addEventListener("subform-row-add",cap);document.addEventListener("change",function(e){'
+                    . 'if(e.target.id==="jform_counter_choice"||e.target.name==="jform[show_seatplans]"){cap();}});});'
                 );
                 ?>
                 <div class="ts-categories"><?= $this->form->getInput('categories'); ?></div>

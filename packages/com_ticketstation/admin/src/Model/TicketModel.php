@@ -72,16 +72,8 @@ class TicketModel extends AdminModel
             // Only a price category can have a sales stop of its own
             $form->removeField('own_sale_stop');
 
-            // The capacity per category only when the parent splits it that way; a seated ticket's
-            // capacity is its seats
-            if ((int) $form->getValue('counter_choice') !== 1 || (int) $form->getValue('show_seatplans') === 1)
-            {
-                foreach ($form->getXml()->xpath('//field[@name="categories"]/form/field[@name="starting_total_tickets"]') as $node)
-                {
-                    $dom = dom_import_simplexml($node);
-                    $dom->parentNode->removeChild($dom);
-                }
-            }
+            // The column Capacity is always in the table: the page shows it only while the capacity
+            // is per category and the ticket has no seat plan (see the script in tmpl/ticket/edit.php)
         }
         else
         {
