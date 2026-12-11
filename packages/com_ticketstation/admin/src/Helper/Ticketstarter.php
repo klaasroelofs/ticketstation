@@ -30,6 +30,8 @@ defined('_JEXEC') or die('Restricted access');
         );
 
         $conditions = array(
+            ## A price category follows its parent (TicketCategories::mirror()).
+            $db->quoteName('parent') . ' = 0',
             $db->quoteName('use_auto_publish') . ' = 1',
             $db->quoteName('published') . ' = 0',
             $db->quoteName('publish_date_time') . ' <= ' . $db->quote( Date::localNow() ),
@@ -47,6 +49,12 @@ defined('_JEXEC') or die('Restricted access');
         if (!$result)
         {
             return false;
+        }
+
+        ## The categories of a ticket that went on sale go along.
+        if ($db->getAffectedRows() > 0)
+        {
+            TicketCategories::mirror();
         }
 
         return true;
@@ -67,6 +75,8 @@ defined('_JEXEC') or die('Restricted access');
 
         ## A ticket goes off sale at its sales stop, and at the latest when its end date and time has passed.
         $conditions = array(
+            ## A price category follows its parent (TicketCategories::mirror()).
+            $db->quoteName('parent') . ' = 0',
             $db->quoteName('published') . ' = 1',
             '((' . $db->quoteName('use_sale_stop') . ' = 1 AND ' . $db->quoteName('sale_stop') . ' < ' . $db->quote( Date::localNow() ) . ')'
                 . ' OR ' . self::endedSql($db) . ')'
@@ -82,6 +92,27 @@ defined('_JEXEC') or die('Restricted access');
         if (!$result)
         {
             return false;
+        }
+
+        $changed = $db->getAffectedRows() > 0;
+
+        ## A category with a sales stop of its own (early bird) goes off sale at that stop.
+        $db->setQuery($db->getQuery(true)
+            ->update($db->quoteName('#__ticketstation_tickets'))
+            ->set($db->quoteName('published') . ' = 0')
+            ->where([
+                $db->quoteName('parent') . ' > 0',
+                $db->quoteName('published') . ' = 1',
+                $db->quoteName('own_sale_stop') . ' = 1',
+                $db->quoteName('use_sale_stop') . ' = 1',
+                $db->quoteName('sale_stop') . ' < ' . $db->quote( Date::localNow() ),
+            ]))
+            ->execute();
+
+        ## The categories of a ticket that went off sale go along.
+        if ($changed)
+        {
+            TicketCategories::mirror();
         }
 
         return true;

@@ -75,6 +75,9 @@ class EventCopy
 
             self::copySeats($map);
 
+            // The categories already came over like their parents; this keeps them in step
+            TicketCategories::mirrorEvent($newEvent);
+
             $db->transactionCommit();
         }
         catch (\Throwable $e)

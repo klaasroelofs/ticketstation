@@ -41,6 +41,8 @@ class ReservationModel extends BaseDatabaseModel
             ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 'p') . ' ON ' . $db->quoteName('p.ticketid') . ' = ' . $db->quoteName('t.parent') . ' AND ' . $db->quoteName('t.parent') . ' > 0')
             ->where($db->quoteName('t.eventid') . ' = ' . $db->quoteName('e.eventid'))
             ->where($db->quoteName('t.enddate') . ' > ' . $db->quote(Date::localNow()))
+            // A price category that is switched off isn't sold, not in the Box Office either
+            ->where($db->quoteName('t.active') . ' = 1')
             ->where('(' . $db->quoteName('p.ticketid') . ' IS NULL OR ' . $db->quoteName('p.show_seatplans') . ' = 0)');
 
         $query = $db->getQuery(true)
@@ -72,6 +74,8 @@ class ReservationModel extends BaseDatabaseModel
             ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 'p') . ' ON ' . $db->quoteName('p.ticketid') . ' = ' . $db->quoteName('t.parent') . ' AND ' . $db->quoteName('t.parent') . ' > 0')
             ->where($db->quoteName('t.eventid') . ' = ' . (int) $eventid)
             ->where($db->quoteName('t.enddate') . ' > ' . $db->quote(Date::localNow()))
+            // A price category that is switched off isn't sold, not in the Box Office either
+            ->where($db->quoteName('t.active') . ' = 1')
             ->where('(' . $db->quoteName('p.ticketid') . ' IS NULL OR ' . $db->quoteName('p.show_seatplans') . ' = 0)')
             ->order('COALESCE(' . $db->quoteName('p.ticketname') . ', ' . $db->quoteName('t.ticketname') . '), ' . $db->quoteName('t.parent') . ', ' . $db->quoteName('t.ticketname'));
 

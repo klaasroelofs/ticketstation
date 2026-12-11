@@ -108,6 +108,7 @@ class com_ticketstationInstallerScript extends InstallerScript
         {
             $this->setDefaultPermissions();
             $this->grantTestShop();
+            $this->convertCategories($type === 'install');
         }
 
         return true;
@@ -230,6 +231,35 @@ class com_ticketstationInstallerScript extends InstallerScript
             // Not fatal: the permission can still be set by hand under Options.
         }
     }
+    /**
+     * 2.45.0: child tickets follow their parent ticket (price categories). Converts the child
+     * tickets once and keeps what changed for a notice; see TicketCategories::convert(). The class
+     * is loaded by hand, because on a new install the component's namespace isn't known yet.
+     */
+    private function convertCategories(bool $fresh): void
+    {
+        $class = 'Ticketstation\\Component\\Ticketstation\\Administrator\\Helper\\TicketCategories';
+
+        try
+        {
+            if (!class_exists($class))
+            {
+                $helpers = JPATH_ADMINISTRATOR . '/components/com_ticketstation/src/Helper/';
+
+                foreach (['Date', 'TicketCategories'] as $file)
+                {
+                    require_once $helpers . $file . '.php';
+                }
+            }
+
+            $class::convert($fresh);
+        }
+        catch (\Throwable $e)
+        {
+            \Joomla\CMS\Factory::getApplication()->enqueueMessage('Ticketstation: converting the child tickets failed: ' . $e->getMessage(), 'warning');
+        }
+    }
+
     /**
      * Until 2.17.0 the PDF with all tickets of an order was eTickets-<ordercode>.pdf and that of
      * an order with one ticket eTicket-<orderid>.pdf; they are Tickets-<ordercode>.pdf and

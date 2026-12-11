@@ -16,6 +16,7 @@ use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 
@@ -26,6 +27,19 @@ $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_TICKETS_TITLE') . ' - ' . $app->get('sitename'));
 $wa = $document->getWebAssetManager();
 $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketstation\assets\css\ticketstation.css');
+
+## Child tickets the update to 2.45.0 aligned with their parent, marked until they are saved.
+$aligned = TicketCategories::aligned();
+
+## The price categories and sections of each parent, managed on the parent's tab; they are no
+## rows of their own in this list.
+$categories = [];
+
+foreach ($this->childs as $child) {
+    if ((int) $child->parent > 0) {
+        $categories[(int) $child->parent][] = $child;
+    }
+}
 
 ## Tickets left / capacity as a coloured badge (see Availability).
 $availabilityBadge = function (object $availability) {
@@ -105,6 +119,21 @@ $availabilityBadge = function (object $availability) {
                         <td>
                             <strong><?= $row->eventname; ?></strong><br />
                             <a href="<?= $link;?>"> <?= $row->ticketname; ?></a> <small>(<?= $row->ticketcode; ?>)</small>
+                            <?php $own = $categories[(int) $row->ticketid] ?? []; ?>
+                            <?php if ($own) { ?>
+                                <div class="small text-muted">
+                                    <span class="fa fa-sitemap me-1" aria-hidden="true"></span><?= Text::plural('COM_TICKETSTATION_TICKET_N_CATEGORIES', count($own)); ?>:
+                                    <?= implode(', ', array_map(function ($child) {
+                                        $name = $this->escape($child->ticketname);
+
+                                        // Switched off: shown, but struck through
+                                        return (int) $child->active === 1 ? $name : '<del title="' . $this->escape(Text::_('COM_TICKETSTATION_CATEGORY_OFF')) . '">' . $name . '</del>';
+                                    }, $own)); ?>
+                                </div>
+                                <?php if (array_intersect_key($aligned, array_flip(array_map(fn ($child) => (int) $child->ticketid, $own)))) { ?>
+                                    <span class="badge bg-warning text-dark"><?= Text::_('COM_TICKETSTATION_CATEGORY_ALIGNED_BADGE'); ?></span>
+                                <?php } ?>
+                            <?php } ?>
                         </td>
                         <td class="d-none d-md-table-cell">
                             <?= Date::display($row->startdate, $this->config->dateformat); ?>
@@ -116,7 +145,17 @@ $availabilityBadge = function (object $availability) {
                             <?= $row->venue; ?> - <?= $row->city; ?>
                         </td>
                         <td class="d-none d-lg-table-cell text-center">
-                            <?= TicketstationFunctions::showprice($this->config->priceformat ,$row->ticketprice, $this->config->valuta); ?>
+                            <?php
+                            // With categories the range of their prices, the parent's own price isn't sold
+                            $prices = array_map(fn ($child) => (float) $child->ticketprice, array_filter($own, fn ($child) => (int) $child->active === 1));
+                            $show   = fn ($price) => TicketstationFunctions::showprice($this->config->priceformat, $price, $this->config->valuta);
+
+                            if (!$own) {
+                                echo $show($row->ticketprice);
+                            } elseif ($prices) {
+                                echo min($prices) === max($prices) ? $show(min($prices)) : $show(min($prices)) . ' &ndash; ' . $show(max($prices));
+                            }
+                            ?>
                         </td>
                         <td class="d-none d-lg-table-cell text-center">
                             <?php if ($row->show_seatplans == 1) { ?>
@@ -140,60 +179,6 @@ $availabilityBadge = function (object $availability) {
                             <?php } ?>
                         </td>
                     </tr>
-                        <?php
-
-                        for ($i2 = 0, $n2 = count($this->childs); $i2 < $n2; $i2++ ){
-
-                        ## Give give $row the this->item[$i]
-                        $second     = $this->childs[$i2];
-                        $publishing = HTMLHelper::_('grid.published', $second, $i2 );
-                        $checking   = HTMLHelper::_('grid.id', 1000 + $i2, $second->ticketid );
-                        $link       = 'index.php?option=com_ticketstation&controller=tickets&task=edit&cid='.$second->ticketid;
-
-                        $start_time = date ($this->config->time_format, strtotime($second->startdate));
-
-                        if ($row->ticketid == $second->parent) { ?>
-                        <tr class="row<?= $i;?>.<?= $i2;?>">
-                            <td class="text-center"><?= $checking; ?></td>
-                            <td class="text-center">
-                                <?php
-                                $options = [
-                                    'id' => 'state-' . $second->ticketid
-                                ];
-                                echo (new PublishedButton)->render((int) $second->published, 1000 + $i2, $options);
-                                ?>
-                            </td>
-                            <td>
-                                <strong><?= $row->eventname; ?></strong><br />
-                                <?= $row->ticketname; ?><br />
-                                <span class="d-inline-block ms-3">&ndash; <a href="<?= $link;?>"><?= $second->ticketname; ?></a> <small>(<?= $second->ticketcode; ?>)</small></span>
-                            </td>
-                            <td class="d-none d-md-table-cell">
-                                <?= Date::display($second->startdate, $this->config->dateformat); ?>
-                            </td>
-                            <td class="d-none d-lg-table-cell">
-                                <?= $start_time; ?>
-                            </td>
-                            <td class="d-none d-lg-table-cell">
-                                <?= $second->venue; ?> - <?= $second->city; ?>
-                            </td>
-                            <td class="d-none d-lg-table-cell text-center">
-                                <?= TicketstationFunctions::showprice($this->config->priceformat, $second->ticketprice, $this->config->valuta); ?>
-                            </td>
-                            <td class="d-none d-lg-table-cell">
-                            </td>
-                            <td class="text-center">
-                                <?php $variant = Availability::forVariant((int) $second->ticketid); ?>
-                                <?= $availabilityBadge($variant); ?>
-                                <?php if ($variant->shared) { ?>
-                                    <span title="<?= Text::_( 'COM_TICKETSTATION_USING_PARENT_COUNTER' ); ?>" class="fa fa-arrow-up ms-1" ></span>
-                                <?php } ?>
-                            </td>
-                            <td class="small d-none d-lg-table-cell text-center">
-                            </td>
-                        </tr>
-                        <?php } ?>
-                        <?php } ?>
                     <?php } ?>
                 </table>
             </div>

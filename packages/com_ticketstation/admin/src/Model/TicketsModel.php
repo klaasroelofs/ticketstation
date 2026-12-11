@@ -19,6 +19,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
 use Joomla\Utilities\ArrayHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketcleaner;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
 
 /**
@@ -203,6 +204,18 @@ class TicketsModel extends ListModel
 
             ## Make cids safe, against SQL injections
             ArrayHelper::toInteger($cid);
+
+            ## A price category has no publication of its own: the toggle switches it on or off
+            ## (active), on sale it is when its parent is (TicketCategories::mirror()).
+            $categories = TicketCategories::categoriesAmong($cid);
+            TicketCategories::setActive($categories, (int) $publish === 1);
+            $cid = array_values(array_diff($cid, $categories));
+
+            if (!$cid)
+            {
+                return true;
+            }
+
             ## Implode cids for more actions (when more selected)
             $cids = implode( ',', $cid );
 
@@ -227,6 +240,8 @@ class TicketsModel extends ListModel
                 return false;
             }
 
+            ## Their categories go along.
+            TicketCategories::mirrorFor($cid);
         }
         return true;
     }

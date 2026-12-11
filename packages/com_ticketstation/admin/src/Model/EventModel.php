@@ -17,6 +17,7 @@ use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 
 
 /**
@@ -233,7 +234,12 @@ class EventModel extends AdminModel
             ->where($db->quoteName('eventid') . ' = ' . $eventid));
         $db->execute();
 
-        return (int) $db->getAffectedRows();
+        $shifted = (int) $db->getAffectedRows();
+
+        // A category's own sales stop moved along above; the rest it takes from its parent
+        TicketCategories::mirrorEvent($eventid);
+
+        return $shifted;
     }
 
 }

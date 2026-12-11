@@ -15,6 +15,7 @@ use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -85,6 +86,52 @@ if(isset($this->item->ticketid))
 
 <form action="<?= Route::_('index.php?option=com_ticketstation&view=ticket&layout=edit'); ?>" method="post" name="adminForm" id="adminForm" enctype="multipart/form-data">
 
+    <?php
+    // Categories the update to 2.45.0 aligned with this ticket: what they had before, until it is
+    // saved (a category itself, opened by its address, shows its own)
+    $alignedAll = TicketCategories::aligned();
+    $alignedFor = [];
+
+    if (!empty($this->item->ticketid)) {
+        $alignedIds = (int) ($this->item->parent ?? 0) > 0
+            ? [(int) $this->item->ticketid => $this->item->ticketname]
+            : array_column(TicketCategories::formRows((int) $this->item->ticketid), 'ticketname', 'ticketid');
+
+        foreach ($alignedIds as $id => $name) {
+            if (isset($alignedAll[(int) $id])) {
+                $alignedFor[(string) $name] = $alignedAll[(int) $id];
+            }
+        }
+    }
+
+    if ($alignedFor) {
+        $alignedFormat = (new Config)->getPartialConfig(['dateformat'])->dateformat . ' H:i';
+        $alignedItems  = [];
+
+        foreach ($alignedFor as $name => $fields) {
+            $changes = [];
+
+            foreach ($fields as $column => $old) {
+                $label = $column === 'published' ? 'JPUBLISHED' : (string) $this->form->getFieldAttribute($column, 'label', $column);
+
+                if (in_array($column, ['published', 'scans_on', 'use_auto_publish', 'use_sale_stop'], true)) {
+                    $old = Text::_((int) $old === 1 ? 'JYES' : 'JNO');
+                } elseif (in_array($column, ['startdate', 'enddate', 'publish_date_time', 'sale_stop'], true)) {
+                    $old = Date::display($old, $alignedFormat);
+                }
+
+                $changes[] = $this->escape(Text::_($label)) . ': ' . $this->escape((string) $old);
+            }
+
+            $alignedItems[] = '<li><strong>' . $this->escape($name) . '</strong> &ndash; ' . implode('; ', $changes) . '</li>';
+        }
+        ?>
+        <div class="alert alert-warning">
+            <p><?= Text::_('COM_TICKETSTATION_TICKET_CATEGORY_ALIGNED'); ?></p>
+            <ul class="mb-0"><?= implode('', $alignedItems); ?></ul>
+        </div>
+    <?php } ?>
+
     <div class="card">
         <div class="card-body">
             <?= HTMLHelper::_('uitab.startTabSet', 'myTab', ['active' => 'main_settings', 'recall' => true, 'breakpoint' => 768]); ?>
@@ -123,6 +170,28 @@ if(isset($this->item->ticketid))
                 </div>
             </div>
             <?= HTMLHelper::_('uitab.endTab'); ?>
+
+            <?php // The price categories and sections of a parent ticket (TicketCategories) ?>
+            <?php if ($this->form->getField('categories')) { ?>
+                <?= HTMLHelper::_('uitab.addTab', 'myTab', 'categories', Text::_('COM_TICKETSTATION_TICKET_CATEGORIES_TAB')); ?>
+                <p><?= Text::_('COM_TICKETSTATION_CATEGORIES_INTRO'); ?></p>
+                <?= $this->form->getInput('categories_present'); ?>
+                <?php
+                // A compact table: narrow number fields, so it fits without scrolling sideways
+                Factory::getApplication()->getDocument()->getWebAssetManager()->addInlineStyle(
+                    '.ts-categories table{width:auto}.ts-categories .control-group{margin:0}.ts-categories .controls{min-width:0}.ts-categories thead th{width:auto!important;white-space:nowrap}.ts-categories td{vertical-align:middle}'
+                    . '.ts-categories input[name$="[ticketname]"]{min-width:12rem}'
+                    . '.ts-categories input[name$="[ticketprice]"]{width:6.5rem}'
+                    . '.ts-categories input[name$="[ticketcode]"]{width:6rem}'
+                    . '.ts-categories input[name$="[vat_percentage]"],.ts-categories input[name$="[min_qty]"],'
+                    . '.ts-categories input[name$="[max_qty]"],.ts-categories input[name$="[starting_total_tickets]"]{width:5rem}'
+                    . '.ts-categories .field-calendar .input-group{flex-wrap:nowrap}.ts-categories .field-calendar input{width:9.5rem}'
+                );
+                ?>
+                <div class="ts-categories"><?= $this->form->getInput('categories'); ?></div>
+                <p class="small text-muted mt-2"><?= Text::_('COM_TICKETSTATION_CATEGORY_SALE_UNTIL_DESC'); ?> <?= Text::_('COM_TICKETSTATION_CATEGORIES_NOTE'); ?></p>
+                <?= HTMLHelper::_('uitab.endTab'); ?>
+            <?php } ?>
 
            <?= HTMLHelper::_('uitab.addTab', 'myTab', 'ticketlayout', Text::_('COM_TICKETSTATION_TICKET_LAYOUT_SETTINGS')); ?>
             <div class="row">

@@ -72,7 +72,12 @@ class TicketController extends FormController
         $data['doors_open'] = Date::normalizeTime($data['doors_open'] ?? '');
         $data['publish_date_time'] = Date::fromForm($data['publish_date_time'] ?? '');
         $data['sale_stop'] = Date::fromForm($data['sale_stop'] ?? '', $data['enddate']);
-        $data['parent'] = intval($data['parent']);
+        // Categories are made on their parent's tab; the form has no parent field any more
+        if (isset($data['parent'])) {
+            $data['parent'] = intval($data['parent']);
+        } else {
+            unset($data['parent']);
+        }
         $data['ticketprice'] = floatval(str_replace(',', '.', (string) $data['ticketprice']));
         $data['vat_percentage'] = floatval($data['vat_percentage']);
 

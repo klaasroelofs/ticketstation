@@ -4,3 +4,4 @@ vendor/
 /.idea/
 /.claude/settings.local.json
 /.mcp.json
+/.claude/local-test-login.json

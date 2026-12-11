@@ -406,6 +406,15 @@ class DashboardData
         $add('COM_TICKETSTATION_CPANEL_ATTENTION_NOT_SENT', $db->loadResult(),
             self::boxofficeLink(1, 2), 'fa-envelope', 'danger');
 
+        // Child tickets the update to 2.45.0 aligned with their parent ticket, until they are saved.
+        // One opens its parent ticket straight away, more the ticket list, which marks their parents.
+        $aligned = array_keys(TicketCategories::aligned());
+        $add('COM_TICKETSTATION_CPANEL_ATTENTION_CATEGORIES_ALIGNED', count($aligned),
+            count($aligned) === 1
+                ? 'index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . TicketCategories::parentOf((int) $aligned[0])
+                : 'index.php?option=com_ticketstation&view=tickets',
+            'fa-sitemap');
+
         // Unpaid or pending orders kept out of the automatic cleanup: they hold their tickets
         // until someone pays or deletes them.
         $query = $db->getQuery(true)

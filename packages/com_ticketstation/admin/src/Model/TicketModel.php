@@ -19,6 +19,7 @@ use Joomla\CMS\MVC\Model\AdminModel;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketDesign;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\WaitingList;
 
@@ -66,9 +67,43 @@ class TicketModel extends AdminModel
         // parent; a child that shares the parent's capacity has none of its own to enter.
         $parentId = (int) $form->getValue('parent');
 
+        if ($parentId <= 0)
+        {
+            // Only a price category can have a sales stop of its own
+            $form->removeField('own_sale_stop');
+
+            // The capacity per category only when the parent splits it that way; a seated ticket's
+            // capacity is its seats
+            if ((int) $form->getValue('counter_choice') !== 1 || (int) $form->getValue('show_seatplans') === 1)
+            {
+                foreach ($form->getXml()->xpath('//field[@name="categories"]/form/field[@name="starting_total_tickets"]') as $node)
+                {
+                    $dom = dom_import_simplexml($node);
+                    $dom->parentNode->removeChild($dom);
+                }
+            }
+        }
+        else
+        {
+            // A category has no categories of its own
+            $form->removeField('categories');
+            $form->removeField('categories_present');
+        }
+
         if ($parentId > 0)
         {
             $form->removeField('counter_choice');
+
+            // A price category takes its sale state from its parent (TicketCategories::mirror()),
+            // apart from an own sales stop for an early bird category
+            foreach (TicketCategories::FOLLOWED as $field)
+            {
+                $form->setFieldAttribute($field, 'readonly', 'true');
+                $form->setFieldAttribute($field, 'description', 'COM_TICKETSTATION_CATEGORY_FOLLOWS_PARENT');
+            }
+
+            $form->setFieldAttribute('use_sale_stop', 'showon', 'own_sale_stop:1');
+            $form->setFieldAttribute('sale_stop', 'showon', 'own_sale_stop:1');
 
             $parent = (new Ticket)->getTicketDetailsById($parentId);
 
@@ -116,6 +151,11 @@ class TicketModel extends AdminModel
                     }
                 }
             }
+        }
+
+        // The price categories and sections of a parent ticket, for the table on their tab
+        if (is_object($data) && !isset($data->categories) && (int) ($data->parent ?? 0) === 0) {
+            $data->categories = TicketCategories::formRows((int) ($data->ticketid ?? 0));
         }
 
         $this->preprocessData('com_ticketstation.ticket', $data);
@@ -179,6 +219,25 @@ class TicketModel extends AdminModel
             $this->ticketid = $data['ticketid'];
         } else {
             $this->ticketid = $this->_db->insertid();
+        }
+
+        // The table on the tab Price categories and sections of a parent ticket
+        if (!empty($data['categories_present']) && (int) ($data['parent'] ?? 0) === 0) {
+            $switchedOff = TicketCategories::save((int) $this->ticketid, (array) ($data['categories'] ?? []));
+
+            if ($switchedOff) {
+                $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_CATEGORIES_SWITCHED_OFF', implode(', ', $switchedOff)), 'warning');
+            }
+        }
+
+        // A parent passes its sale state on to its categories, a category takes it from its parent
+        TicketCategories::mirror((int) $this->ticketid);
+
+        // Saved since the update aligned it (or its categories) with the parent: the notice has been seen
+        TicketCategories::forgetAligned((int) $this->ticketid);
+
+        foreach (array_column(TicketCategories::formRows((int) $this->ticketid), 'ticketid') as $categoryId) {
+            TicketCategories::forgetAligned((int) $categoryId);
         }
 
         // A raised Capacity goes to the waiting list first, like the tickets of a removed order.
@@ -352,7 +411,15 @@ class TicketModel extends AdminModel
 
         $data['ticketname'] 	= $data['ticketname'] . ' ' . Text::_('COM_TICKETSTATION_COPIED');
 
-        return parent::save($data);
+        $saved = parent::save($data);
+
+        // A copied category joins its parent's sale state
+        if ($saved && (int) $data['parent'] > 0)
+        {
+            TicketCategories::mirror((int) $data['parent']);
+        }
+
+        return $saved;
 
     }
 

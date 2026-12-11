@@ -23,17 +23,6 @@
                 label="COM_TICKETSTATION_FREETEXT_1"
         />
         <field
-                name="parent"
-                type="sql"
-                query="SELECT t.ticketid, CONCAT('-- ', t.ticketname, ' (', IFNULL(e.eventname, '-'), ')') AS name FROM #__ticketstation_tickets AS t LEFT JOIN #__ticketstation_events AS e ON e.eventid = t.eventid WHERE t.parent = 0 ORDER BY e.eventdate DESC, t.ticketname"
-                key_field="ticketid"
-                value_field="name"
-                label="COM_TICKETSTATION_CHILD"
-                description="COM_TICKETSTATION_PARENT_EXPLANATION"
-                >
-            <option value="">COM_TICKETSTATION_MAIN_TICKET</option>
-        </field>
-        <field
                 name="eventid"
                 type="sql"
                 query="SELECT eventid, concat(eventcode, ' | ', eventname) AS title FROM #__ticketstation_events ORDER BY eventdate ASC"
@@ -191,6 +180,18 @@
                 <option value="1">COM_TICKETSTATION_PRESALE_COUNTDOWN</option>
                 <option value="2">COM_TICKETSTATION_PRESALE_DATE</option>
                 <option value="0">COM_TICKETSTATION_PRESALE_NONE</option>
+        </field>
+        <field
+                name="own_sale_stop"
+                type="radio"
+                layout="joomla.form.field.radio.switcher"
+                label="COM_TICKETSTATION_OWN_SALE_STOP"
+                description="COM_TICKETSTATION_OWN_SALE_STOP_DESC"
+                class="form-control-success"
+                default="0"
+        >
+            <option value="0">COM_TICKETSTATION_NO</option>
+            <option value="1">COM_TICKETSTATION_YES</option>
         </field>
         <field
                 name="use_sale_stop"
@@ -601,5 +602,92 @@
     >
         <option value="">COM_TICKETSTATION_SELECT_TICKET</option>
     </field>
+
+    <fieldset name="categories">
+        <field
+                name="categories_present"
+                type="hidden"
+                default="1"
+        />
+        <field
+                name="categories"
+                type="subform"
+                label="COM_TICKETSTATION_CATEGORIES"
+                description="COM_TICKETSTATION_CATEGORIES_DESC"
+                multiple="true"
+                layout="joomla.form.field.subform.repeatable-table"
+                buttons="add,remove,move"
+                min="0"
+        >
+            <form>
+                <field
+                        name="ticketid"
+                        type="hidden"
+                        default="0"
+                />
+                <field
+                        name="ticketname"
+                        type="text"
+                        label="COM_TICKETSTATION_CATEGORY_NAME"
+                        hint="COM_TICKETSTATION_CATEGORY_NAME_HINT"
+                />
+                <field
+                        name="ticketcode"
+                        type="text"
+                        label="COM_TICKETSTATION_CATEGORY_CODE"
+                        maxlength="5"
+                />
+                <field
+                        name="ticketprice"
+                        type="text"
+                        label="COM_TICKETSTATION_CATEGORY_PRICE"
+                        maxlength="12"
+                />
+                <field
+                        name="vat_percentage"
+                        type="text"
+                        label="COM_TICKETSTATION_CATEGORY_VAT"
+                        maxlength="2"
+                />
+                <field
+                        name="min_qty"
+                        type="number"
+                        label="COM_TICKETSTATION_CATEGORY_MIN"
+                        min="0"
+                />
+                <field
+                        name="max_qty"
+                        type="number"
+                        label="COM_TICKETSTATION_CATEGORY_MAX"
+                        min="0"
+                />
+                <field
+                        name="starting_total_tickets"
+                        type="number"
+                        label="COM_TICKETSTATION_CATEGORY_CAPACITY"
+                        min="0"
+                />
+                <field
+                        name="sale_stop"
+                        type="calendar"
+                        label="COM_TICKETSTATION_CATEGORY_SALE_UNTIL"
+                        showtime="true"
+                        filter="none"
+                        format="%d-%m-%Y %H:%M"
+                        filterformat="d-m-Y H:i"
+                />
+                <field
+                        name="active"
+                        type="radio"
+                        layout="joomla.form.field.radio.switcher"
+                        label="COM_TICKETSTATION_CATEGORY_ACTIVE"
+                        default="1"
+                >
+                    <option value="0">COM_TICKETSTATION_NO</option>
+                    <option value="1">COM_TICKETSTATION_YES</option>
+                </field>
+            </form>
+        </field>
+    </fieldset>
 
 </form>
