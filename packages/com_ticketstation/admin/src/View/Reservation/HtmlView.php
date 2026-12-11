@@ -17,6 +17,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
+use Joomla\CMS\Toolbar\Toolbar;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
@@ -83,10 +84,6 @@ class HtmlView extends BaseHtmlView
             return;
         }
 
-        // Plain links (not Toolbar::custom()) for cancel/control panel: this wizard's steps
-        // each POST to their own action URL rather than sharing one adminForm, so the usual
-        // Joomla.submitbutton() toolbar mechanism (which re-targets a single adminForm's hidden
-        // task field) has no form to attach to here.
         ToolbarHelper::title(Text::_('COM_TICKETSTATION_VIEW_RESERVATION_TITLE'), 'fa fa-calendar-plus');
 
         // The ordercode and wizard state live in the admin session, so an admin who lingers on
@@ -105,8 +102,6 @@ class HtmlView extends BaseHtmlView
             ['defer' => true],
             ['core']
         );
-
-        Docs::toolbarButton('reservation');
 
         $this->ordercode = $ordercode;
         $this->lines     = $model->getReservationLines((string) $ordercode);
@@ -162,6 +157,51 @@ class HtmlView extends BaseHtmlView
                 break;
         }
 
+        $this->addToolbar($layout);
+
         parent::display($tpl);
+    }
+
+    /**
+     * Cancel and (from step 2 on) Back, as link buttons. No Control Panel button: leaving
+     * that way would keep the chosen tickets and seats held until the cleanup removes them,
+     * which nobody expects from it; Cancel releases them and goes to the control panel.
+     *
+     * Link buttons because this wizard's steps
+     * each POST to their own action URL rather than sharing one adminForm, so the usual
+     * Joomla.submitbutton() toolbar mechanism (which re-targets a single adminForm's hidden
+     * task field) has no form to attach to here.
+     *
+     * @param   string  $layout  The step being shown.
+     */
+    private function addToolbar(string $layout): void
+    {
+        $toolbar = Toolbar::getInstance('toolbar');
+
+        $toolbar->linkButton('reservation-cancel', 'JTOOLBAR_CANCEL')
+            ->url('index.php?option=com_ticketstation&controller=reservation&task=cancel&' . Session::getFormToken() . '=1')
+            ->icon('icon-cancel')
+            ->buttonClass('btn btn-danger');
+
+        // Back goes to the step before this one; step 3 returns to the seat chart or the
+        // quantity step, whichever the ticket uses.
+        $back = match ($layout)
+        {
+            'quantity', 'seatplan' => 'index.php?option=com_ticketstation&view=reservation',
+            'customer'             => 'index.php?option=com_ticketstation&view=reservation&layout='
+                . ($this->ticket && (int) $this->ticket->show_seatplans === 1 ? 'seatplan' : 'quantity'),
+            'confirm'              => 'index.php?option=com_ticketstation&view=reservation&layout=customer',
+            default                => null,
+        };
+
+        if ($back !== null)
+        {
+            $toolbar->linkButton('reservation-back', 'COM_TICKETSTATION_RESERVATION_BACK')
+                ->url($back)
+                ->icon('icon-arrow-left')
+                ->buttonClass('btn btn-secondary');
+        }
+
+        Docs::toolbarButton('reservation');
     }
 }

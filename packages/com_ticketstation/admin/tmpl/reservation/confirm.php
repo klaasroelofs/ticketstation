@@ -18,8 +18,6 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
 
-$csrfTokenParam = \Joomla\CMS\Session\Session::getFormToken() . '=1';
-
 // A No/Yes switch, set to Yes unless $on is false, with the markup of Joomla's own joomla.form.field.radio.switcher
 // layout so it looks like the switches in Joomla's forms. A switch that depends on the one above
 // it is indented one step per level: label, switch and description.
@@ -49,18 +47,6 @@ $switcher = function (string $name, string $label, string $description, int $lev
     <?php
 };
 ?>
-
-<div class="btn-toolbar mb-3" role="toolbar">
-    <a class="btn btn-danger" href="<?= Route::_('index.php?option=com_ticketstation&controller=reservation&task=cancel&' . $csrfTokenParam) ?>">
-        <span class="icon-cancel" aria-hidden="true"></span> <?= Text::_('JTOOLBAR_CANCEL') ?>
-    </a>
-    <a class="btn btn-primary ms-2" href="<?= Route::_('index.php?option=com_ticketstation&view=controlpanel') ?>">
-        <span class="icon-home" aria-hidden="true"></span> <?= Text::_('COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT') ?>
-    </a>
-    <a class="btn btn-secondary ms-2" href="<?= Route::_('index.php?option=com_ticketstation&view=reservation&layout=customer') ?>">
-        <span class="icon-arrow-left" aria-hidden="true"></span> <?= Text::_('COM_TICKETSTATION_RESERVATION_BACK') ?>
-    </a>
-</div>
 
 <div class="card mt-3 rounded-to">
     <h3 class="card-header"><?= Text::_('COM_TICKETSTATION_RESERVATION_CUSTOMER_TITLE') ?></h3>

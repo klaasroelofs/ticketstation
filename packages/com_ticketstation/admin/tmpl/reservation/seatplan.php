@@ -60,18 +60,6 @@ $chartShapes     = SeatChart::shapes($chartSettings);
 $chartCanvas     = SeatChart::canvas($chartSettings, $this->seats, $chartBackground, $chartShapes);
 ?>
 
-<div class="btn-toolbar mb-3" role="toolbar">
-    <a class="btn btn-danger" href="<?= Route::_('index.php?option=com_ticketstation&controller=reservation&task=cancel&' . \Joomla\CMS\Session\Session::getFormToken() . '=1') ?>">
-        <span class="icon-cancel" aria-hidden="true"></span> <?= Text::_('JTOOLBAR_CANCEL') ?>
-    </a>
-    <a class="btn btn-primary ms-2" href="<?= Route::_('index.php?option=com_ticketstation&view=controlpanel') ?>">
-        <span class="icon-home" aria-hidden="true"></span> <?= Text::_('COM_TICKETSTATION_VIEW_CPANEL_TITLE_SHORT') ?>
-    </a>
-    <a class="btn btn-secondary ms-2" href="<?= Route::_('index.php?option=com_ticketstation&view=reservation') ?>">
-        <span class="icon-arrow-left" aria-hidden="true"></span> <?= Text::_('COM_TICKETSTATION_RESERVATION_BACK') ?>
-    </a>
-</div>
-
 <style>
     .seat-element {
         cursor: pointer;
