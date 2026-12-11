@@ -225,9 +225,16 @@
         }) || null;
     }
 
+    // Only the free seat kind: the ticket has no categories, so there is nothing to choose
+    function hasCategories() {
+        return L.kinds.length > 1;
+    }
+
     function kindLabel(k) {
         if (k.free) {
-            return T('KIND_FREE');
+            return L.kinds.some(function (o) {
+                return o.category;
+            }) ? T('KIND_FREE') : T('KIND_FREE_TICKET_PRICE');
         }
 
         var label = T('KIND_SECTION', k.name);
@@ -750,8 +757,9 @@
                 '<li>' + esc(T('HINT_SELECT')) + '</li>' +
                 '<li>' + esc(T('HINT_MOVE')) + '</li>' +
             '</ul>') +
-            section(T('KINDS_TITLE'),
-                '<p class="ts-se-small">' + esc(T('KINDS_HINT')) + '</p>' +
+            section(T('KINDS_TITLE'), !hasCategories()
+                ? '<p class="ts-se-small">' + esc(T('NO_CATEGORIES', L.owner.name)) + '</p>'
+                : '<p class="ts-se-small">' + esc(T('KINDS_HINT')) + '</p>' +
                 (categories.length
                     ? '<p class="ts-se-small"><strong>' + esc(T('PRICE_CATEGORIES')) + ':</strong> ' + esc(categories.join(', ')) + '</p>'
                     : '<p class="ts-se-small">' + esc(T('NO_PRICE_CATEGORIES', L.owner.name)) + '</p>'));
@@ -771,7 +779,7 @@
                 field(T('DIRECTION'), selectInput('data-param="row.dir"', [['h', T('HORIZONTAL')], ['v', T('VERTICAL')]], p.dir)) +
             '</div>' +
             field(T('CURVE'), numberInput('data-param="row.curve" min="-500" max="500"', p.curve), esc(T('CURVE_HINT'))) +
-            field(T('KIND'), selectInput('data-param="kind.row"', kindOptions(), kindParam.row)) +
+            (hasCategories() ? field(T('KIND'), selectInput('data-param="kind.row"', kindOptions(), kindParam.row)) : '') +
             categoryNote(kindParam.row) +
             '<p class="ts-se-small">' + esc(T('SEAT_SIZE_FROM_VIEW', S.settings.seat_width, S.settings.seat_height)) + '</p>');
     }
@@ -790,7 +798,7 @@
                 field(T('GAP'), numberInput('data-param="block.gapX" min="0" max="200"', p.gapX)) +
                 field(T('ROW_GAP'), numberInput('data-param="block.gapY" min="0" max="400"', p.gapY)) +
             '</div>' +
-            field(T('KIND'), selectInput('data-param="kind.block"', kindOptions(), kindParam.block)) +
+            (hasCategories() ? field(T('KIND'), selectInput('data-param="kind.block"', kindOptions(), kindParam.block)) : '') +
             categoryNote(kindParam.block) +
             '<p class="ts-se-small">' + esc(T('SEAT_SIZE_FROM_VIEW', S.settings.seat_width, S.settings.seat_height)) + '</p>');
     }
@@ -850,7 +858,7 @@
                     field(T('ROW_NAME'), textInput('data-seat="row"', seat.row, ' maxlength="5"' + dis)) +
                     field(T('NUMBER'), textInput('data-seat="num" inputmode="numeric" maxlength="5"', seat.num, dis)) +
                 '</div>' +
-                field(T('KIND'), selectInput('data-seat="ticketid"', kindOptions(), seat.ticketid, dis)) +
+                (hasCategories() ? field(T('KIND'), selectInput('data-seat="ticketid"', kindOptions(), seat.ticketid, dis)) : '') +
                 (seat.locked ? '' : categoryNote(seat.ticketid)) +
                 field(T('STATUS'), selectInput('data-seat="blocked"', [[0, T('FREE')], [1, T('BLOCKED')]], seat.blocked ? 1 : 0, dis)) +
                 (seat.blocked ? field(T('BLOCK_REASON'), textInput('data-seat="reason"', seat.reason, ' maxlength="255"')) : '') +
@@ -877,9 +885,9 @@
             });
 
             html += section(T('SEATS'),
-                '<div class="ts-se-inline">' +
+                (hasCategories() ? '<div class="ts-se-inline">' +
                     field(T('KIND'), selectInput('data-bulk="kind"', (sameKind ? [] : [['', T('MIXED')]]).concat(kindOptions()), sameKind ? first.ticketid : '')) +
-                '</div>' +
+                '</div>' : '') +
                 '<div class="ts-se-field"><span class="ts-se-field__label">' + esc(T('STATUS')) + '</span><div class="btn-group btn-group-sm">' +
                     '<button type="button" class="btn btn-outline-secondary" data-action="set-free">' + esc(T('FREE')) + '</button>' +
                     '<button type="button" class="btn btn-outline-secondary" data-action="set-blocked">' + esc(T('BLOCKED')) + '</button>' +
