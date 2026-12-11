@@ -164,7 +164,7 @@ class SeatplanLayout
 
     /**
      * What a seat can be: a free seat of the owner, or a section seat of one of its child
-     * tickets, with the colours each is drawn in. A child with seats is a section; a published
+     * tickets, with the colours each is drawn in. A child with seats is a section; a switched-on
      * child without seats is a price category, which a free seat sells.
      */
     private static function kinds(int $ownerId, object $settings, array $seats): array
@@ -190,8 +190,8 @@ class SeatplanLayout
                 'id'        => (int) $child->ticketid,
                 'name'      => $child->ticketname,
                 'free'      => false,
-                'published' => (int) $child->published === 1,
-                'category'  => (int) $child->published === 1 && empty($used[(int) $child->ticketid]),
+                'published' => (int) $child->active === 1,
+                'category'  => (int) $child->active === 1 && empty($used[(int) $child->ticketid]),
                 'price'     => (float) $child->ticketprice,
                 'colours'   => [
                     'background_color' => SeatChart::hex($child->background_color),

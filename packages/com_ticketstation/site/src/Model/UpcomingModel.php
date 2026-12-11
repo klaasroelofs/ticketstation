@@ -20,6 +20,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 
 /**
@@ -234,6 +235,11 @@ class UpcomingModel extends BaseDatabaseModel {
             // Not announced when the visitor's early access code already opens it up.
             ->where('NOT ' . EarlyAccess::sql('t.ticketid'))
             ->order('t.publish_date_time ASC');
+
+        // A ticket whose categories are all switched off is never published automatically
+        if ($allOff = TicketCategories::allOff()) {
+            $query->where($db->quoteName('t.ticketid') . ' NOT IN (' . implode(',', $allOff) . ')');
+        }
 
         $db->setQuery($query);
 

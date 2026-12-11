@@ -323,6 +323,13 @@ class OrderseatedController extends BaseController {
 
         $ticketid = SeatplanSettings::ticketForSeat($item);
 
+        ## A seat of a section that isn't on sale (switched off, past its own Sale until)
+        if ($ticketid === 0) {
+            $arr = array('error' => '1', 'msg' => Text::_( 'COM_TICKETSTATION_TICKET_NOT_AVAILABLE' ), 'id' => $id);
+            echo json_encode($arr);
+            exit();
+        }
+
         ## A chart that is only open through an early access code for some of its variants (only
         ## "Adult" chosen in the coupon): a seat of a section with a variant of its own that the
         ## code does not open up (the balcony) is not for sale.

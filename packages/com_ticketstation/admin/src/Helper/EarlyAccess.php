@@ -540,11 +540,15 @@ final class EarlyAccess
             ->select($db->quoteName('ticketid'))
             ->from($db->quoteName('#__ticketstation_tickets'))
             ->whereIn($db->quoteName('ticketid'), $ids)
+            // A switched-off category is sold nowhere, and a ticket with only switched-off
+            // categories has nothing to sell (TicketCategories::allOff())
+            ->where($db->quoteName('active') . ' = 1')
             ->where('NOT ' . Ticketstarter::endedSql($db))
             ->where('NOT (' . $db->quoteName('use_sale_stop') . ' = 1 AND ' . $db->quoteName('sale_stop') . ' < ' . $now . ')');
 
         $db->setQuery($query);
+        $open = array_map('intval', $db->loadColumn());
 
-        return array_map('intval', $db->loadColumn());
+        return array_values(array_diff($open, TicketCategories::allOff($open)));
     }
 }

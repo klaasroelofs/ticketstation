@@ -93,7 +93,7 @@ class SeatplanSettings
         $db = Factory::getContainer()->get('DatabaseDriver');
 
         $query = $db->getQuery(true)
-            ->select(['t.ticketid', 't.ticketname', 't.ticketprice', 't.published',
+            ->select(['t.ticketid', 't.ticketname', 't.ticketprice', 't.published', 't.active',
                 "IFNULL(s.background_color, '') AS background_color",
                 "IFNULL(s.border_color, '') AS border_color",
                 "IFNULL(s.font_color, '') AS font_color"])
@@ -153,6 +153,40 @@ class SeatplanSettings
     }
 
     /**
+     * Whether a category of a chart (alias $alias of the tickets table) can be sold right now: on
+     * sale; or switched on and opened up by the visitor's early access code, or in the Box Office,
+     * which also sells a ticket before it goes on sale (whether the ticket is on sale is its
+     * parent's business, see TicketCategories).
+     */
+    public static function sellableSql(string $alias): string
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        return '(' . $db->quoteName($alias . '.published') . ' = 1 OR ((' . EarlyAccess::sql($alias . '.ticketid')
+            . (Factory::getApplication()->isClient('administrator') ? ' OR 1' : '') . ') AND '
+            . TicketCategories::offeredSql($alias) . '))';
+    }
+
+    /**
+     * The sections of this chart that can't be sold right now (switched off, past their own Sale
+     * until, or not yet on sale): their seats show as not available and can't be picked.
+     *
+     * @return  int[]  ticket ids
+     */
+    public static function sectionsOffSale(int $ownerId): array
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName('t.ticketid'))
+            ->from($db->quoteName('#__ticketstation_tickets', 't'))
+            ->where($db->quoteName('t.parent') . ' = ' . $ownerId)
+            ->where('NOT ' . self::sellableSql('t')));
+
+        return array_map('intval', $db->loadColumn());
+    }
+
+    /**
      * The price categories a free seat of this chart can be sold in: the published (or early
      * access, or in the Box Office switched on) child
      * tickets of the owner that have no seats of their own, most expensive first. Empty when
@@ -171,12 +205,7 @@ class SeatplanSettings
             ->select(['t.ticketid', 't.ticketname', 't.ticketprice'])
             ->from($db->quoteName('#__ticketstation_tickets', 't'))
             ->where($db->quoteName('t.parent') . ' = ' . $ownerId)
-            // On sale; or switched on and opened up by the visitor's early access code, or in the
-            // Box Office, which also sells a ticket before it goes on sale (whether the ticket is
-            // on sale is its parent's business, see TicketCategories)
-            ->where('(' . $db->quoteName('t.published') . ' = 1 OR ((' . EarlyAccess::sql('t.ticketid')
-                . (Factory::getApplication()->isClient('administrator') ? ' OR 1' : '') . ') AND '
-                . TicketCategories::offeredSql('t') . '))')
+            ->where(self::sellableSql('t'))
             ->where('NOT EXISTS (' . $sections . ')')
             ->order($db->quoteName('t.ticketprice') . ' DESC');
 
@@ -196,6 +225,11 @@ class SeatplanSettings
     public static function ticketForSeat(object $seat, int $categoryId = 0): int
     {
         if ((int) $seat->parent > 0) {
+            // A section that can't be sold right now (sectionsOffSale()) sells nothing
+            if (in_array((int) $seat->ticketid, self::sectionsOffSale((int) $seat->parent), true)) {
+                return 0;
+            }
+
             return $categoryId === 0 || $categoryId === (int) $seat->ticketid ? (int) $seat->ticketid : 0;
         }
 

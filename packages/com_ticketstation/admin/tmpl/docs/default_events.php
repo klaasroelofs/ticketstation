@@ -9,7 +9,7 @@
 
 /**
  * Events & tickets topic on the central documentation page, including the
- * parent/child ticket relationship (Ticket::parent, see TicketModel).
+ * price categories and sections of a ticket (TicketCategories).
  */
 
 use Joomla\CMS\Language\Text;

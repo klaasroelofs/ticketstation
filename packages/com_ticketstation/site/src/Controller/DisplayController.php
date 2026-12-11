@@ -13,6 +13,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Factory;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 
 /**
  * Ticketstation Component Controller
@@ -28,6 +29,17 @@ class DisplayController extends BaseController {
 
         if ($viewName === 'ticket') {
             $viewName = $this->resolveTicketView();
+        }
+
+        // A price category or section is sold on the page of its ticket (TicketCategories): an old
+        // or shared link to a category opens that page instead
+        if ($viewName === 'event' || $viewName === 'seatedevent') {
+            $key    = $viewName === 'event' ? 'id' : 'cid';
+            $parent = TicketCategories::categoryOf($this->input->getInt($key, 0));
+
+            if ($parent > 0) {
+                $this->input->set($key, $parent);
+            }
         }
 
         $view = $this->getView($viewName, $viewFormat);

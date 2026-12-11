@@ -276,6 +276,9 @@ $bannerStyle = TicketstationFunctions::backgroundImageStyle('ticket' . (int) $th
                 $price      = fn ($amount) => html_entity_decode(TicketstationFunctions::showprice($this->config->priceformat, $amount, $this->config->valuta), ENT_QUOTES, 'UTF-8');
                 $categories = array_map(fn ($category) => $category->ticketname . ': ' . $price($category->ticketprice), SeatplanSettings::priceCategories($chartOwner));
 
+                ## Sections that can't be sold right now: their seats show as not available
+                $offSale = SeatplanSettings::sectionsOffSale($chartOwner);
+
                 foreach ($this->items as $row) {
 
                     ## Taken seats are red, the customer's own choice orange; the stylesheet adds stripes
@@ -285,9 +288,9 @@ $bannerStyle = TicketstationFunctions::backgroundImageStyle('ticket' . (int) $th
                         $state = ' seat-element--mine';
                         $style = $mineStyle;
 
-                    }elseif ($row->booked > 0){
+                    }elseif ($row->booked > 0 || in_array((int) $row->ticketid, $offSale, true)){
 
-                        $state = ' seat-element--taken';
+                        $state = $row->booked > 0 ? ' seat-element--taken' : ' seat-element--taken seat-element--offsale';
                         $style = $takenStyle;
 
                     }else{
@@ -305,6 +308,10 @@ $bannerStyle = TicketstationFunctions::backgroundImageStyle('ticket' . (int) $th
                         $tip = array_merge($tip, (int) $row->parent === 0 && $categories ? $categories : [$row->ticketname . ': ' . $price($row->ticketprice)]);
                     } else {
                         $tip = [$row->ticketname, $price($row->ticketprice)];
+                    }
+
+                    if ($row->booked == 0 && in_array((int) $row->ticketid, $offSale, true)) {
+                        $tip[] = Text::_('COM_TICKETSTATION_SEATMAP_TIP_NOT_ON_SALE');
                     }
 
                     echo '<div id="seat-' . (int) $row->id . '" class="seat-element' . $state . '" data-border="' . $hex($row->border_color, '198d02') . '"'

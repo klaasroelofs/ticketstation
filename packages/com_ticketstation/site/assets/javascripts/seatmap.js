@@ -214,7 +214,7 @@
 
         if (labels && seat.classList.contains('seat-element--mine')) {
             lines.push(labels.getAttribute('data-ts-tip-mine'));
-        } else if (labels && seat.classList.contains('seat-element--taken')) {
+        } else if (labels && seat.classList.contains('seat-element--taken') && !seat.classList.contains('seat-element--offsale')) {
             lines.push(labels.getAttribute('data-ts-tip-taken'));
         }
 
