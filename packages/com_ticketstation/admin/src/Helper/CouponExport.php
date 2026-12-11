@@ -229,10 +229,16 @@ class CouponExport
 
         if ($tickets)
         {
+            // A category is named after its ticket too: "Ticket - Category", as on the coupon form.
             $query = $db->getQuery(true)
-                ->select([$db->quoteName('ticketid'), $db->quoteName('ticketname')])
-                ->from($db->quoteName('#__ticketstation_tickets'))
-                ->whereIn($db->quoteName('ticketid'), array_unique($tickets));
+                ->select([
+                    $db->quoteName('t.ticketid'),
+                    'CASE WHEN ' . $db->quoteName('p.ticketid') . ' IS NULL THEN ' . $db->quoteName('t.ticketname')
+                        . ' ELSE CONCAT(' . $db->quoteName('p.ticketname') . ', ' . $db->quote(' - ') . ', ' . $db->quoteName('t.ticketname') . ') END AS ' . $db->quoteName('ticketname'),
+                ])
+                ->from($db->quoteName('#__ticketstation_tickets', 't'))
+                ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 'p'), $db->quoteName('p.ticketid') . ' = ' . $db->quoteName('t.parent') . ' AND ' . $db->quoteName('t.parent') . ' > 0')
+                ->whereIn($db->quoteName('t.ticketid'), array_unique($tickets));
 
             $db->setQuery($query);
             $ticketNames = $db->loadAssocList('ticketid', 'ticketname');

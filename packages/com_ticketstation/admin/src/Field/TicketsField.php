@@ -17,10 +17,11 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 
 /**
- * The parent tickets of all events, grouped per event (latest event first). Used to limit a coupon
- * to certain tickets: a parent ticket brings its child tickets (see Coupon::expandTickets()), so
- * those are not offered separately. A child ticket that an earlier version of the form let the
- * coupon be limited to stays in the list, so editing the coupon doesn't drop it unseen.
+ * The tickets of all events, grouped per event (latest event first), each ticket followed by its
+ * categories (child tickets) as "Ticket - Category". Used to limit a coupon to certain tickets: a
+ * ticket brings all its categories (see Coupon::expandTickets()), a category on its own counts
+ * for that category only. A category that is switched off is left out, unless the coupon is
+ * already limited to it, so editing the coupon doesn't drop it unseen.
  */
 class TicketsField extends GroupedlistField
 {
@@ -32,7 +33,7 @@ class TicketsField extends GroupedlistField
         $db     = Factory::getContainer()->get('DatabaseDriver');
 
         $query = $db->getQuery(true)
-            ->select(['t.ticketid', 't.parent', 't.ticketname', 'e.eventid', 'e.eventname', 'e.eventdate'])
+            ->select(['t.ticketid', 't.parent', 't.ticketname', 't.active', 'e.eventid', 'e.eventname', 'e.eventdate'])
             ->from($db->quoteName('#__ticketstation_tickets', 't'))
             ->join('INNER', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('e.eventid') . ' = ' . $db->quoteName('t.eventid'))
             ->order([$db->quoteName('e.eventdate') . ' DESC', $db->quoteName('e.eventid') . ' DESC', $db->quoteName('t.ticketid') . ' ASC']);
@@ -40,14 +41,15 @@ class TicketsField extends GroupedlistField
         $db->setQuery($query);
         $tickets = $db->loadObjectList();
 
-        // Only the child tickets this coupon is already limited to are listed, under their parent.
+        // The categories that are switched on, and those this coupon is already limited to, under
+        // their ticket.
         $selected = is_array($this->value) ? $this->value : explode(',', (string) $this->value);
         $selected = array_map('intval', $selected);
         $children = [];
 
         foreach ($tickets as $ticket)
         {
-            if ((int) $ticket->parent > 0 && in_array((int) $ticket->ticketid, $selected, true))
+            if ((int) $ticket->parent > 0 && ((int) $ticket->active === 1 || in_array((int) $ticket->ticketid, $selected, true)))
             {
                 $children[(int) $ticket->parent][] = $ticket;
             }
