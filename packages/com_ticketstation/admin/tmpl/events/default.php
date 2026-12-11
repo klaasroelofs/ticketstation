@@ -14,10 +14,14 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
+
+// Rows that belong to the example data get a badge.
+$demo = array_flip(DemoData::ids(DemoData::EVENT));
 $app = Factory::getApplication();
 $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_EVENTS_TITLE') . ' - ' . $app->get('sitename'));
@@ -139,7 +143,7 @@ for ($i = 0; $i < count($this->unfinished); $i++)
                                 ?>
                             </td>
                             <td>
-                                <a href="<?php echo $link; ?>"><?php echo $row->eventname; ?></a> <small>(<?= $row->eventcode; ?>)</small>
+                                <a href="<?php echo $link; ?>"><?php echo $row->eventname; ?></a> <small>(<?= $row->eventcode; ?>)</small><?php if (isset($demo[(int) $row->eventid])) { ?> <span class="badge bg-info" title="<?= $this->escape(Text::_('COM_TICKETSTATION_DEMO_BADGE_DESC')); ?>"><?= Text::_('COM_TICKETSTATION_DEMO_BADGE'); ?></span><?php } ?>
                             </td>
                             <td>
                                 <?php echo Date::display($row->eventdate, $this->config->dateformat); ?>

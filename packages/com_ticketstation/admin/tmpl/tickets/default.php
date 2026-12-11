@@ -16,12 +16,16 @@ use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
 
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
+
+// Rows that belong to the example data get a badge.
+$demo = array_flip(DemoData::ids(DemoData::TICKET));
 $app = Factory::getApplication();
 $document = $app->getDocument();
 $document->setTitle(Text::_('COM_TICKETSTATION_VIEW_TICKETS_TITLE') . ' - ' . $app->get('sitename'));
@@ -118,7 +122,7 @@ $availabilityBadge = function (object $availability) {
                         </td>
                         <td>
                             <strong><?= $row->eventname; ?></strong><br />
-                            <a href="<?= $link;?>"> <?= $row->ticketname; ?></a> <small>(<?= $row->ticketcode; ?>)</small>
+                            <a href="<?= $link;?>"> <?= $row->ticketname; ?></a> <small>(<?= $row->ticketcode; ?>)</small><?php if (isset($demo[(int) $row->ticketid])) { ?> <span class="badge bg-info" title="<?= $this->escape(Text::_('COM_TICKETSTATION_DEMO_BADGE_DESC')); ?>"><?= Text::_('COM_TICKETSTATION_DEMO_BADGE'); ?></span><?php } ?>
                             <?php $own = $categories[(int) $row->ticketid] ?? []; ?>
                             <?php if ($own) { ?>
                                 <div class="small text-muted">
