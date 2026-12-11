@@ -15,6 +15,7 @@ Ticketstation is listed in the Joomla Extensions Directory: [Ticketstation on th
 - **Customer portal**: an optional "My orders" page where customers see their orders, download their tickets and invoices, and send some or all of their tickets on by mail, with or without a Joomla account.
 - **At the door**: ticket scanning in the browser, with a scan overview per event.
 - **Test mode**: one shop-wide Live | Test switch; test orders, payments and customers stay apart from the live data and can be deleted in one go.
+- **Example data**: eight example events in one click, each showing a different ticket setup, with seat charts, test orders and coupons; removed again in one click.
 - **Backend**: a control panel, widgets for Joomla's own dashboard, lists that all search, filter and sort the same way, built-in documentation, and Dutch and English translations.
 
 Ticketstation ships as one Joomla package, `pkg_ticketstation`, which contains:
