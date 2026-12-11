@@ -70,6 +70,9 @@ class HtmlView extends BaseHtmlView {
     /** @var object[]  The example events that are loaded, see DemoData::events(). */
     public $demoEvents = [];
 
+    /** @var string[]  The codes of the example coupons. */
+    public $demoCoupons = [];
+
     /** @var int  The number of events that aren't example data. */
     public $ownEvents = 0;
 
@@ -108,6 +111,7 @@ class HtmlView extends BaseHtmlView {
         // Example data: offered while the shop has no event of its own, listed once loaded.
         $this->canDemo    = AclGate::can('core.admin');
         $this->demoEvents = DemoData::events();
+        $this->demoCoupons = $this->demoEvents ? DemoData::couponCodes() : [];
         $this->ownEvents  = DemoData::ownEventCount();
 
         $this->attention    = $model->getAttention($this->config);

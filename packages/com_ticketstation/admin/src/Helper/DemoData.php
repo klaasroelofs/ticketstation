@@ -44,7 +44,10 @@ class DemoData
      * days/time/hours: start of the event and its length; weekday: start on that day or the next
      * one like it; capacity: of the ticket; shared: whether
      * the categories sell from the ticket's capacity (counter_choice 0) or each from its own;
-     * categories: [name key, price, own capacity, own sales stop in days from today].
+     * categories: [name key, price, own capacity, own sales stop in days from today];
+     * chart: the seat chart (see chart()); orders: test orders, [category key or '' for the ticket,
+     * number of tickets or seats]; waitinglist: the event's waiting list on; presale: the ticket is
+     * published automatically this many days from today and shown as coming soon until then.
      */
     private const EXAMPLES = [
         'POPCONCERT' => [
@@ -71,10 +74,73 @@ class DemoData
                 ['WEEKEND', 80.0, 100, 30],
             ],
         ],
+        'CHAMBER' => [
+            'days' => 17, 'time' => '20:15', 'hours' => 2, 'doors' => '19:45',
+            'code' => 'KAM', 'price' => 25.0, 'vat' => 9.0, 'capacity' => 0, 'min' => 1, 'max' => 8,
+            'chart' => 'CHAMBER', 'shared' => true,
+            'categories' => [
+                ['REGULAR', 25.0],
+                ['STUDENT', 15.0],
+            ],
+        ],
+        'PREMIERE' => [
+            'days' => 31, 'time' => '20:00', 'hours' => 3, 'doors' => '19:15',
+            'code' => 'PREM', 'price' => 32.5, 'vat' => 9.0, 'capacity' => 0, 'min' => 1, 'max' => 8,
+            'chart' => 'THEATRE', 'shared' => true,
+            'categories' => [
+                ['STALLS', 32.5],
+                ['BALCONY', 24.0],
+            ],
+            'orders' => [['STALLS', 4], ['STALLS', 2], ['BALCONY', 3]],
+        ],
         'REHEARSAL' => [
             'days' => 10, 'time' => '19:30', 'hours' => 2, 'doors' => '19:15',
             'code' => 'REP', 'price' => 0.0, 'vat' => 0.0, 'capacity' => 80, 'min' => 1, 'max' => 4,
         ],
+        'SOLDOUT' => [
+            'days' => 14, 'time' => '20:30', 'hours' => 2, 'doors' => '20:00',
+            'code' => 'UITV', 'price' => 20.0, 'vat' => 9.0, 'capacity' => 10, 'min' => 1, 'max' => 4,
+            'waitinglist' => true,
+            'orders' => [['', 4], ['', 3], ['', 2], ['', 1]],
+        ],
+        'PREVIEW' => [
+            'days' => 38, 'time' => '20:00', 'hours' => 2, 'doors' => '19:30',
+            'code' => 'VOOR', 'price' => 27.5, 'vat' => 9.0, 'capacity' => 120, 'min' => 1, 'max' => 4,
+            'presale' => 14,
+        ],
+    ];
+
+    /**
+     * The seat charts: rows of seats from front to back, each [row name, seats, section key or ''
+     * for free seats], plus the colour of each section and the blocked seats
+     * [row, seat number, reason key].
+     */
+    private const CHARTS = [
+        'CHAMBER' => [
+            'rows'    => [['A', 10, ''], ['B', 10, ''], ['C', 12, ''], ['D', 12, ''], ['E', 12, ''], ['F', 12, '']],
+            'colours' => [],
+            'blocked' => [],
+            'orphans' => false,
+        ],
+        'THEATRE' => [
+            'rows'    => [
+                ['A', 12, 'STALLS'], ['B', 12, 'STALLS'], ['C', 14, 'STALLS'], ['D', 14, 'STALLS'],
+                ['E', 14, 'STALLS'], ['F', 14, 'STALLS'], ['G', 14, 'STALLS'], ['H', 14, 'STALLS'],
+                ['J', 16, 'BALCONY'], ['K', 16, 'BALCONY'], ['L', 16, 'BALCONY'],
+            ],
+            'colours' => [
+                'STALLS'  => ['background_color' => 'dbeafe', 'border_color' => '1d4ed8', 'font_color' => '1e3a8a'],
+                'BALCONY' => ['background_color' => 'dcfce7', 'border_color' => '15803d', 'font_color' => '14532d'],
+            ],
+            'blocked' => [['A', 1, 'BLOCK_WHEELCHAIR'], ['A', 12, 'BLOCK_WHEELCHAIR'], ['H', 7, 'BLOCK_TECHNICS'], ['H', 8, 'BLOCK_TECHNICS']],
+            'orphans' => true,
+        ],
+    ];
+
+    /** The coupons: [key, percentage off (0: none), early access to an example, its key]. */
+    private const COUPONS = [
+        ['TEN', 10, ''],
+        ['VIP', 0, 'PREVIEW'],
     ];
 
     private static function db(): DatabaseInterface
@@ -109,6 +175,29 @@ class DemoData
             ->from($db->quoteName('#__ticketstation_demo'))
             ->where($db->quoteName('item_type') . ' = ' . $db->quote($type)))
             ->loadColumn());
+    }
+
+    /**
+     * The codes of the example coupons, for the control panel.
+     *
+     * @return  string[]
+     */
+    public static function couponCodes(): array
+    {
+        $ids = self::ids(self::COUPON);
+
+        if (!$ids) {
+            return [];
+        }
+
+        $db = self::db();
+
+        return $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName('coupon_code'))
+            ->from($db->quoteName('#__ticketstation_coupons'))
+            ->whereIn($db->quoteName('coupon_id'), $ids)
+            ->order($db->quoteName('coupon_id') . ' ASC'))
+            ->loadColumn() ?: [];
     }
 
     /**
@@ -163,7 +252,8 @@ class DemoData
     }
 
     /**
-     * Loads the examples, all in one transaction.
+     * Loads the examples, in one transaction as far as the helpers it uses allow; whatever is
+     * stored when it fails is removed again.
      *
      * @return  int  the number of example events made
      *
@@ -194,13 +284,25 @@ class DemoData
             ]);
             self::register(self::VENUE, $venue);
 
+            $events = [];
+
             foreach (self::EXAMPLES as $key => $example) {
-                self::loadExample($key, $example, $venue);
+                $events[$key] = self::loadExample($key, $example, $venue);
             }
+
+            self::loadCoupons($events);
 
             $db->transactionCommit();
         } catch (\Throwable $e) {
             $db->transactionRollback();
+
+            // A helper that starts and commits a transaction of its own (the seat chart editor's
+            // save) commits this one too, so part of the examples may be stored already. They are
+            // in the registry, so removing the example data takes them away again.
+            try {
+                self::remove();
+            } catch (\Throwable $ignored) {
+            }
 
             throw $e;
         }
@@ -209,9 +311,12 @@ class DemoData
     }
 
     /**
-     * Makes one example: its event, its ticket and the ticket's categories.
+     * Makes one example: its event, its ticket, the ticket's categories, its seat chart and its
+     * test orders.
+     *
+     * @return  int  the event id
      */
-    private static function loadExample(string $key, array $example, int $venue): void
+    private static function loadExample(string $key, array $example, int $venue): int
     {
         $day = Date::localNow('Y-m-d', '+' . (int) $example['days'] . ' days');
 
@@ -230,10 +335,12 @@ class DemoData
             'eventdescription' => self::text($key . '_DESC'),
             'published'        => 1,
             'presale_display'  => 1,
+            'waitinglist'      => !empty($example['waitinglist']) ? WaitingList::EVENT_ON : WaitingList::EVENT_DEFAULT,
         ]);
         self::register(self::EVENT, $event, $key);
 
         $categories = $example['categories'] ?? [];
+        $presale    = (int) ($example['presale'] ?? 0);
 
         $ticket = self::insert('#__ticketstation_tickets', [
             'eventid'                => $event,
@@ -251,17 +358,40 @@ class DemoData
             'max_qty'                => $example['max'],
             'starting_total_tickets' => $example['capacity'],
             'counter_choice'         => $categories && empty($example['shared']) ? 1 : 0,
-            'show_seatplans'         => 0,
+            'show_seatplans'         => empty($example['chart']) ? 0 : 1,
             'scans_on'               => 1,
-            'published'              => 1,
+            // In presale: on sale automatically later, shown as coming soon until then
+            'published'              => $presale > 0 ? 0 : 1,
+            'use_auto_publish'       => $presale > 0 ? 1 : 0,
+            'publish_date_time'      => $presale > 0 ? Date::localNow('Y-m-d', '+' . $presale . ' days') . ' 10:00:00' : Date::localNow(),
+            'presale_display'        => $presale > 0 ? 1 : 0,
             'ticket_size'            => 'A5',
             'ticket_orientation'     => 'P',
         ]);
         self::register(self::TICKET, $ticket, $key);
 
-        if (!$categories) {
-            return;
+        if ($categories) {
+            self::loadCategories($key, $example, $ticket);
         }
+
+        if (!empty($example['chart'])) {
+            self::loadChart($example['chart'], $ticket, $venue);
+        }
+
+        foreach ($example['orders'] ?? [] as $i => $order) {
+            self::loadOrder($key, $ticket, $event, (string) $order[0], (int) $order[1], $i + 1);
+        }
+
+        return $event;
+    }
+
+    /**
+     * Makes the categories of an example's ticket, as the tab Price categories and sections
+     * saves them, so a category is made in one place.
+     */
+    private static function loadCategories(string $key, array $example, int $ticket): void
+    {
+        $categories = $example['categories'];
 
         $rows = [];
 
@@ -294,6 +424,259 @@ class DemoData
         // list and the safety check on removal see them without asking for their parent
         foreach (array_column(TicketCategories::formRows($ticket), 'ticketid') as $categoryId) {
             self::register(self::TICKET, (int) $categoryId, $key);
+        }
+    }
+
+    /**
+     * Makes the seat chart of an example's ticket the way an administrator would: as a template of
+     * the venue (so the venue shows one), applied to the ticket. Section seats carry the name of
+     * their category, so applyTemplate() links them to it, in whatever language the site has.
+     */
+    private static function loadChart(string $chart, int $ticket, int $venue): void
+    {
+        $plan    = self::CHARTS[$chart];
+        $size    = 22;
+        $step    = 28;
+        $widest  = max(array_column($plan['rows'], 1));
+        $width   = 80 + $widest * $step;
+        $stageY  = 20;
+        $y       = 100;
+        $seats   = [];
+        $blocked = [];
+
+        foreach ($plan['blocked'] as $seat) {
+            $blocked[$seat[0] . '-' . $seat[1]] = self::text($seat[2]);
+        }
+
+        foreach ($plan['rows'] as $i => [$row, $count, $section]) {
+            // An aisle between the stalls and the balcony
+            if ($i > 0 && $section !== $plan['rows'][$i - 1][2]) {
+                $y += 30;
+            }
+
+            $x = (int) (($width - $count * $step) / 2);
+
+            for ($number = 1; $number <= $count; $number++) {
+                $reason  = $blocked[$row . '-' . $number] ?? null;
+                $seats[] = [
+                    'x'       => $x + ($number - 1) * $step,
+                    'y'       => $y,
+                    'w'       => $size,
+                    'h'       => $size,
+                    'row'     => $row,
+                    'num'     => (string) $number,
+                    'blocked' => $reason !== null,
+                    'reason'  => (string) $reason,
+                    'section' => $section !== '' ? self::text('CATEGORY_' . $section) : '',
+                ];
+            }
+
+            $y += $step;
+        }
+
+        $colours = [];
+
+        foreach ($plan['colours'] as $section => $values) {
+            $colours[self::text('CATEGORY_' . $section)] = $values;
+        }
+
+        $export = [
+            // The format of an exported template (SeatplanLayout::EXPORT_FORMAT)
+            'format' => 'ticketstation-seatplan-template',
+            'name'   => self::text('CHART_' . $chart),
+            'layout' => [
+                'settings' => [
+                    'seat_width'      => $size,
+                    'seat_height'     => $size,
+                    'canvas_width'    => $width,
+                    'canvas_height'   => $y + 20,
+                    'grid_size'       => 2,
+                    'prevent_orphans' => $plan['orphans'] ? 1 : 0,
+                    'background_color' => 'ffffff',
+                    'border_color'     => '334155',
+                    'font_color'       => '0f172a',
+                ],
+                'shapes' => [[
+                    'kind'       => 'rect',
+                    'x'          => (int) ($width / 2 - 150),
+                    'y'          => $stageY,
+                    'w'          => 300,
+                    'h'          => 44,
+                    'label'      => self::text('CHART_STAGE'),
+                    'color'      => '1f2937',
+                    'text_color' => 'ffffff',
+                    'font'       => 16,
+                ]],
+                'colours' => $colours,
+                'seats'   => $seats,
+            ],
+        ];
+
+        $template = SeatplanLayout::importTemplate($venue, json_encode($export, JSON_UNESCAPED_UNICODE));
+        SeatplanLayout::applyTemplate($ticket, $template);
+    }
+
+    /**
+     * Makes one paid test order on an example: a made-up customer, a final ordercode and its
+     * tickets (made, never mailed). With a seat chart it takes the first free seats of the
+     * category's section, from the front.
+     *
+     * @param   string  $category  the key of the category, '' for the ticket itself
+     */
+    private static function loadOrder(string $key, int $ticket, int $event, string $category, int $count, int $number): void
+    {
+        $db = self::db();
+
+        $ticketId = $ticket;
+
+        if ($category !== '') {
+            $name = self::text('CATEGORY_' . $category);
+
+            foreach (TicketCategories::formRows($ticket) as $row) {
+                if (mb_strtolower($row['ticketname']) === mb_strtolower($name)) {
+                    $ticketId = (int) $row['ticketid'];
+                }
+            }
+        }
+
+        // Price and VAT of what is sold (the category), the seat chart of the ticket
+        $sold = $db->setQuery($db->getQuery(true)
+            ->select(['ticketprice', 'vat_percentage'])
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('ticketid') . ' = ' . $ticketId))
+            ->loadObject();
+        $seated = (int) $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName('show_seatplans'))
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('ticketid') . ' = ' . $ticket))
+            ->loadResult() === 1;
+        $price = (float) $sold->ticketprice;
+
+        $client = self::insert('#__ticketstation_clients', [
+            'name'         => self::text('CUSTOMER_' . $number),
+            'city'         => self::text('VENUE_CITY'),
+            'phonenumber'  => '',
+            'emailaddress' => 'example-' . strtolower($key) . '-' . $number . '@example.org',
+            'ipaddress'    => '',
+            'test'         => 1,
+        ]);
+        self::register(self::CLIENT, $client, $key);
+
+        $seats = [];
+
+        if ($seated) {
+            $seats = array_map('intval', $db->setQuery($db->getQuery(true)
+                ->select($db->quoteName('id'))
+                ->from($db->quoteName('#__ticketstation_seatplancoords'))
+                ->where($db->quoteName('ticketid') . ' = ' . $ticketId)
+                ->where($db->quoteName('orderid') . ' = 0')
+                ->where($db->quoteName('booked') . ' = 0')
+                ->order([$db->quoteName('row_name') . ' ASC', 'CAST(' . $db->quoteName('seatid') . ' AS UNSIGNED) ASC']), 0, $count)
+                ->loadColumn());
+        }
+
+        // The next ordercode, as the Box Office takes it; that also sets the session's, which this
+        // request doesn't use for anything else, but is put back all the same
+        $session   = Factory::getApplication()->getSession();
+        $previous  = $session->get('ordercode');
+        $ordercode = (string) (new Ordercode)->getReformattedOrdercode();
+        $session->set('ordercode', $previous);
+
+        $pricing = (new Amount)->calculateVatFromPrice($price, $sold->vat_percentage);
+
+        for ($i = 0; $i < $count; $i++) {
+            $seat = $seats[$i] ?? 0;
+
+            $row = (object) [
+                'userid'              => $client,
+                'ordercode'           => $ordercode,
+                'eventid'             => $event,
+                'ticketid'            => $ticketId,
+                'paid'                => 0,
+                'orderdate'           => date('Y-m-d H:i:s', strtotime('-' . (8 - $number) . ' days')),
+                'price'               => $price,
+                'vat'                 => $pricing['vat_amount'],
+                'price_excluding_vat' => $pricing['price_excluding_vat'],
+                'vat_percentage'      => $pricing['vat_percentage'],
+                'requires_seat'       => $seat ? 1 : 0,
+                'seat_sector'         => $seat ?: null,
+                'ipaddress'           => '',
+                'validation_token'    => bin2hex(random_bytes(32)),
+                'test'                => 1,
+            ];
+            $db->insertObject('#__ticketstation_orders', $row, 'orderid');
+
+            if ($seat) {
+                $db->setQuery($db->getQuery(true)
+                    ->update($db->quoteName('#__ticketstation_seatplancoords'))
+                    ->set($db->quoteName('booked') . ' = 1')
+                    ->set($db->quoteName('orderid') . ' = ' . (int) $row->orderid)
+                    ->where($db->quoteName('id') . ' = ' . $seat))
+                    ->execute();
+            }
+        }
+
+        History::log($ordercode, 'order_created', 'Order created (example data)');
+        OrderTotals::capture($ordercode, false);
+
+        // Paid, with its tickets made, as a paid Box Office booking; the mail is left out, and the
+        // order counts as sent so the control panel doesn't ask to mail made-up customers
+        $payment = new PaymentAPI((int) $ordercode);
+        $payment->updateOrder();
+        $payment->createTickets();
+
+        $db->setQuery($db->getQuery(true)
+            ->update($db->quoteName('#__ticketstation_orders'))
+            ->set($db->quoteName('pdfsent') . ' = 1')
+            ->where($db->quoteName('ordercode') . ' = ' . $db->quote($ordercode)))
+            ->execute();
+    }
+
+    /**
+     * Makes the example coupons: a discount on every example event, and an early access code for
+     * the example in presale. A code that is taken already gets a number added.
+     *
+     * @param   array<string,int>  $events  example key => event id
+     */
+    private static function loadCoupons(array $events): void
+    {
+        foreach (self::COUPONS as [$key, $percentage, $early]) {
+            $code = self::freeCode(self::text('COUPON_' . $key . '_CODE'));
+
+            $coupon = self::insert('#__ticketstation_coupons', [
+                'coupon_name'     => self::text('COUPON_' . $key . '_NAME'),
+                'coupon_code'     => $code,
+                'coupon_type'     => $percentage > 0 ? 1 : 2,
+                'coupon_discount' => $percentage,
+                'coupon_events'   => $early !== '' ? (string) $events[$early] : implode(',', $events),
+                'coupon_tickets'  => '',
+                'published'       => 1,
+                'early_access'    => $early !== '' ? 1 : 0,
+            ]);
+            self::register(self::COUPON, $coupon, $early);
+        }
+    }
+
+    /**
+     * The code itself, or with a number added when a coupon of the shop's own has it.
+     */
+    private static function freeCode(string $code): string
+    {
+        $code = mb_substr(strtoupper($code), 0, 20);
+
+        for ($n = 1; ; $n++) {
+            $try = $n === 1 ? $code : $code . $n;
+            $db  = self::db();
+
+            $taken = (int) $db->setQuery($db->getQuery(true)
+                ->select('COUNT(*)')
+                ->from($db->quoteName('#__ticketstation_coupons'))
+                ->where($db->quoteName('coupon_code') . ' = ' . $db->quote($try)))
+                ->loadResult() > 0;
+
+            if (!$taken && !CouponCodes::exists($try)) {
+                return $try;
+            }
         }
     }
 

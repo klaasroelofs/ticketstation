@@ -247,6 +247,9 @@ $sum28     = array_sum(array_column($this->dailySales, 'tickets'));
                     <?php } ?>
                 </div>
                 <p class="text-muted"><?= Text::_('COM_TICKETSTATION_DEMO_LIST_INTRO') ?></p>
+                <?php if ($this->demoCoupons) { ?>
+                    <p><?= Text::sprintf('COM_TICKETSTATION_DEMO_LIST_COUPONS', implode(', ', array_map(fn ($code) => '<code>' . $this->escape($code) . '</code>', $this->demoCoupons))) ?></p>
+                <?php } ?>
                 <ul class="list-unstyled mb-0">
                     <?php foreach ($this->demoEvents as $demo) { ?>
                         <li class="mb-2">
