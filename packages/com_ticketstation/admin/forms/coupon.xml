@@ -115,7 +115,7 @@
                 label="COM_TICKETSTATION_COUPON_DISCOUNT_ONCE"
                 description="COM_TICKETSTATION_COUPON_DISCOUNT_ONCE_DESC"
                 layout="joomla.form.field.radio.switcher"
-                default="0"
+                default="1"
                 filter="integer"
                 showon="unique_codes:1[AND]coupon_type!:2"
                 >
