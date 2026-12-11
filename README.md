@@ -8,7 +8,7 @@ Ticketstation is listed in the Joomla Extensions Directory: [Ticketstation on th
 
 - **Events and tickets**: events with venues, seated events with a seat map editor, unseated events with ticket types and capacities, price categories and sections per ticket (such as Adult and Child, or Stalls and Balcony, with optional early bird prices), and a waiting list for sold-out unseated events.
 - **Ordering**: a shopping basket and checkout on your own site, in steps or on one page, with a basket module for any template position.
-- **Coupons**: discount coupons, unique codes in bulk with an export to Excel or CSV, and early access codes for a pre-sale to members or sponsors.
+- **Coupons**: discount coupons, unique codes in bulk with an export to Excel or CSV, early access codes for a pre-sale to members or sponsors, and codes redeemed at the desk in a booking.
 - **Payments**: Mollie (payment methods chosen by the customer at checkout, refunds from the box office) and Stripe Checkout out of the box, and other payment providers as plugins: see [developer/payment-plugins.md](developer/payment-plugins.md).
 - **Tickets and invoices**: PDF tickets with a QR code on a design you set up yourself, invoices, a reminder mail before the event, and Apple Wallet and Google Wallet passes with live updates.
 - **Box office**: orders, payments, refunds, bookings, resending tickets, and a lost-tickets page for customers.
