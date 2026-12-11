@@ -87,7 +87,27 @@ $switcher = function (string $name, string $label, string $description, int $lev
     <h3 class="card-header"><?= Text::_('COM_TICKETSTATION_RESERVATION_STEP4_TITLE') ?></h3>
     <div class="card-body">
 
-        <?= LayoutHelper::render('lines', ['lines' => $this->lines, 'config' => $this->config, 'total' => true, 'return' => 'confirm'], __DIR__ . '/layouts') ?>
+        <?= LayoutHelper::render('lines', ['lines' => $this->lines, 'config' => $this->config, 'total' => true, 'return' => 'confirm', 'coupon' => $this->totals->coupon, 'discount' => $this->totals->discount], __DIR__ . '/layouts') ?>
+
+        <?php // A coupon code the customer hands in at the desk: one per order, as in the cart. ?>
+        <form action="<?= Route::_('index.php?option=com_ticketstation&controller=reservation') ?>" method="post" class="row mb-4">
+            <label class="col-sm-3 col-form-label" for="couponcode"><?= Text::_('COM_TICKETSTATION_RESERVATION_COUPON') ?></label>
+            <div class="col-sm-9">
+                <?php if ($this->totals->coupon === '') : ?>
+                    <div class="input-group" style="max-width: 28rem">
+                        <input type="text" class="form-control" id="couponcode" name="couponcode" autocomplete="off" spellcheck="false">
+                        <button type="submit" class="btn btn-secondary" name="task" value="applyCoupon"><?= Text::_('COM_TICKETSTATION_RESERVATION_COUPON_APPLY') ?></button>
+                    </div>
+                <?php else : ?>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="form-control-plaintext w-auto"><code><?= htmlspecialchars($this->totals->coupon, ENT_QUOTES, 'UTF-8') ?></code></span>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" name="task" value="removeCoupon"><?= Text::_('COM_TICKETSTATION_RESERVATION_COUPON_REMOVE') ?></button>
+                    </div>
+                <?php endif; ?>
+                <small class="form-text"><?= Text::_('COM_TICKETSTATION_RESERVATION_COUPON_DESC') ?></small>
+            </div>
+            <?= HTMLHelper::_('form.token'); ?>
+        </form>
 
         <form action="<?= Route::_('index.php?option=com_ticketstation&controller=reservation&task=complete') ?>" method="post">
 

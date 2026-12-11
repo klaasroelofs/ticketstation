@@ -152,9 +152,16 @@ class Coupon
 
             // The order keeps the code the customer used: for a coupon with unique codes that
             // unique code, so its use is counted per code.
-            if (!OrderTotals::setCoupon($ordercode, $code, (int) $coupon->coupon_type, (float) $coupon->coupon_discount, implode(',', $tickets)))
+            [$type, $amount] = self::termsFor($coupon, $code);
+
+            if (!OrderTotals::setCoupon($ordercode, $code, $type, $amount, implode(',', $tickets)))
             {
                 return false;
+            }
+
+            if ($type !== (int) $coupon->coupon_type)
+            {
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_DISCOUNT_USED'), 'warning');
             }
         }
         finally
@@ -164,6 +171,39 @@ class Coupon
         }
 
         return self::refresh($ordercode);
+    }
+
+    /**
+     * The discount terms an order gets when this code goes on it: the coupon's own, or none
+     * (EarlyAccess::TYPE_NONE, 0) for a coupon that gives its discount once per code when an
+     * order with this code already has it. Call it under the coupon's lock (see check()).
+     *
+     * @return  array  [type, amount]
+     */
+    public static function termsFor(object $coupon, string $code): array
+    {
+        if ((int) ($coupon->discount_once ?? 0) === 1 && self::discountUsed($code))
+        {
+            return [EarlyAccess::TYPE_NONE, 0.0];
+        }
+
+        return [(int) $coupon->coupon_type, (float) $coupon->coupon_discount];
+    }
+
+    /**
+     * Whether an order carries this code with its discount: an order whose terms give a
+     * discount, that still has rows, in the mode the shop is in. Just like a use, the discount is
+     * given back as soon as the order is gone.
+     */
+    public static function discountUsed(string $code): bool
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery('SELECT COUNT(*) FROM #__ticketstation_ordertotals AS dot WHERE dot.coupon = ' . $db->quote($code)
+            . ' AND dot.discount_type <> ' . EarlyAccess::TYPE_NONE . ' AND dot.discount_amount > 0'
+            . ' AND EXISTS (SELECT 1 FROM #__ticketstation_orders AS dor WHERE dor.ordercode = dot.ordercode AND ' . TestData::condition('dor.test') . ')');
+
+        return (int) $db->loadResult() > 0;
     }
 
     /**

@@ -263,6 +263,8 @@ class AclGate
             'finishseats'     => self::RESERVE,
             'touch'           => self::RESERVE,
             'savecustomer'    => self::RESERVE,
+            'applycoupon'     => self::RESERVE,
+            'removecoupon'    => self::RESERVE,
             // Saving the reservation as paid additionally needs ticketstation.payment,
             // checked in ReservationController::complete().
             'complete'        => self::RESERVE,

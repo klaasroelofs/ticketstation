@@ -23,6 +23,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanSettings;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ordercode;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
 
@@ -138,6 +139,8 @@ class HtmlView extends BaseHtmlView
             case 'confirm':
                 $this->summary       = $model->getOrderSummary((string) $ordercode);
                 $this->customerData  = $state['customer'] ?? [];
+                // The coupon on the reservation, if any, and the discount it gives right now.
+                $this->totals        = OrderTotals::get((string) $ordercode);
                 break;
 
             default:

@@ -109,6 +109,10 @@ class CouponController extends FormController
             $data['coupon_discount'] = 0;
         }
 
+        // Discount once per code: only for unique codes with a discount (a shared code would give
+        // its discount to the first customer only).
+        $data['discount_once'] = $unique && (int) $data['coupon_type'] !== 2 && (int) ($data['discount_once'] ?? 0) === 1 ? 1 : 0;
+
         $error = '';
 
         if (trim((string) ($data['coupon_name'] ?? '')) === '') {

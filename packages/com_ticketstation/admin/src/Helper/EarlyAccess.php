@@ -340,7 +340,15 @@ final class EarlyAccess
             }
 
             if (!$applied && !$limited) {
-                OrderTotals::setCoupon($ordercode, $code, (int) $coupon->coupon_type, (float) $coupon->coupon_discount, implode(',', Coupon::couponTickets($coupon)));
+                // A coupon that gives its discount once per code: an order after the one that
+                // has it carries the code (access, caps) without discount.
+                [$type, $amount] = Coupon::termsFor($coupon, $code);
+
+                OrderTotals::setCoupon($ordercode, $code, $type, $amount, implode(',', Coupon::couponTickets($coupon)));
+
+                if ($type !== (int) $coupon->coupon_type) {
+                    Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_DISCOUNT_USED'), 'warning');
+                }
             }
         } finally {
             $db->setQuery('SELECT RELEASE_LOCK(' . $db->quote($lock) . ')');

@@ -20,6 +20,8 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Amount;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Coupon;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\EarlyAccess;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Order;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ordercode;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\OrderTotals;
@@ -27,6 +29,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\PaymentAPI;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatplanSettings;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 /**
  * Admin "new reservation" wizard: event/ticket -> quantity or seat selection -> customer ->
@@ -587,6 +590,69 @@ class ReservationController extends BaseController
         $this->setState($state);
 
         $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=reservation&layout=confirm');
+    }
+
+    /**
+     * Step 4: puts a coupon code on the reservation, with the same checks as the code field of
+     * the cart (Coupon::check(): validity, expiry, start of access, the tickets it counts for,
+     * its limits, discount once per code). A code without discount (early access only) is
+     * refused: staff can book every ticket anyway.
+     */
+    public function applyCoupon()
+    {
+        $app       = Factory::getApplication();
+        $ordercode = $this->getOrdercode();
+        $code      = trim($app->getInput()->getString('couponcode', ''));
+        $back      = Uri::base() . 'index.php?option=com_ticketstation&view=reservation&layout=confirm';
+
+        if (! $ordercode)
+        {
+            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=reservation');
+
+            return;
+        }
+
+        if ($this->restartIfExpired($ordercode))
+        {
+            return;
+        }
+
+        // Coupon::check() reports in the customer's words, which live in the site language file.
+        $app->getLanguage()->load('com_ticketstation', JPATH_SITE);
+
+        $coupon = $code === '' ? null : Coupon::find($code);
+
+        if ($coupon && (int) $coupon->coupon_type === EarlyAccess::TYPE_NONE)
+        {
+            $app->enqueueMessage(Text::_('COM_TICKETSTATION_RESERVATION_COUPON_NO_DISCOUNT'), 'error');
+        }
+        elseif ((new Coupon)->check($code))
+        {
+            $totals = OrderTotals::get($ordercode);
+
+            if ($totals->discount > 0)
+            {
+                $config = (new Config)->get(['priceformat', 'valuta']);
+                $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_RESERVATION_COUPON_APPLIED', Coupon::normalise($code), TicketstationFunctions::showprice($config->priceformat, $totals->discount, $config->valuta)));
+            }
+        }
+
+        $this->setRedirect($back);
+    }
+
+    /**
+     * Step 4: takes the coupon off the reservation again, e.g. after a typing error.
+     */
+    public function removeCoupon()
+    {
+        $ordercode = $this->getOrdercode();
+
+        if ($ordercode && ! $this->restartIfExpired($ordercode))
+        {
+            Coupon::remove((int) $ordercode);
+            Factory::getApplication()->enqueueMessage(Text::_('COM_TICKETSTATION_RESERVATION_COUPON_REMOVED'));
+            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=reservation&layout=confirm');
+        }
     }
 
     /**

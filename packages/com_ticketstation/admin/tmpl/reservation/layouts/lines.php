@@ -26,6 +26,8 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunc
  *                                            only its seats can be removed or switched here
  *                            'categories' => the price categories of that chart
  *                            'total'      => show the total (default false)
+ *                            'coupon'     => the coupon code on the reservation (with the total only)
+ *                            'discount'   => the discount it gives, taken off the total
  *                            'return'     => the step this is shown on, to come back to after removing a line
  */
 
@@ -35,6 +37,8 @@ $chart      = (int) ($displayData['chart'] ?? 0);
 $categories = $displayData['categories'] ?? [];
 $showTotal  = !empty($displayData['total']);
 $return     = (string) ($displayData['return'] ?? 'default');
+$coupon     = (string) ($displayData['coupon'] ?? '');
+$discount   = (float) ($displayData['discount'] ?? 0);
 
 $price = fn ($amount) => TicketstationFunctions::showprice($config->priceformat, $amount, $config->valuta);
 $e     = fn ($text) => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
@@ -106,9 +110,15 @@ $remove = fn (string $what) => Route::_('index.php?option=com_ticketstation&cont
             <?php endforeach; ?>
 
             <?php if ($showTotal) : ?>
+                <?php if ($coupon !== '') : ?>
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span><?= Text::sprintf('COM_TICKETSTATION_RESERVATION_COUPON_LINE', $e($coupon)) ?></span>
+                        <span class="text-nowrap"><?= $discount > 0 ? '&minus; ' . $price($discount) : Text::_('COM_TICKETSTATION_RESERVATION_COUPON_NO_DISCOUNT_LINE') ?></span>
+                    </li>
+                <?php endif; ?>
                 <li class="list-group-item d-flex justify-content-between">
                     <strong><?= Text::_('COM_TICKETSTATION_ORDER_TOTAL') ?></strong>
-                    <strong><?= $price($total) ?></strong>
+                    <strong><?= $price(round($total - $discount, 2)) ?></strong>
                 </li>
             <?php endif; ?>
         </ul>
