@@ -179,13 +179,27 @@ if(isset($this->item->ticketid))
                 <?php
                 // A compact table: narrow number fields, so it fits without scrolling sideways
                 Factory::getApplication()->getDocument()->getWebAssetManager()->addInlineStyle(
-                    '.ts-categories table{width:auto}.ts-categories .control-group{margin:0}.ts-categories .controls{min-width:0}.ts-categories thead th{width:auto!important;white-space:nowrap}.ts-categories td{vertical-align:middle}.ts-categories td,.ts-categories th{padding-left:.4rem!important;padding-right:.4rem!important}.ts-categories .switcher{width:6rem}'
+                    '.ts-categories table{width:auto}.ts-categories .control-group{margin:0}.ts-categories .controls{min-width:0}.ts-categories thead th{width:auto!important;white-space:nowrap}.ts-categories td{vertical-align:middle}.ts-categories td,.ts-categories th{padding-left:.4rem!important;padding-right:.4rem!important}.ts-categories .switcher{width:6rem}.ts-categories .switcher label{min-width:0}'
                     . '.ts-categories input[name$="[ticketname]"]{min-width:9rem}'
                     . '.ts-categories input[name$="[ticketprice]"]{width:5.5rem}'
                     . '.ts-categories input[name$="[ticketcode]"]{width:5.5rem}'
                     . '.ts-categories input[name$="[vat_percentage]"],.ts-categories input[name$="[min_qty]"],'
                     . '.ts-categories input[name$="[max_qty]"],.ts-categories input[name$="[starting_total_tickets]"]{width:4.5rem}'
                     . '.ts-categories .field-calendar .input-group{flex-wrap:nowrap}.ts-categories .field-calendar input{width:8.5rem}'
+                );
+
+                // Tooltips on the add, remove and move buttons, also of rows added later
+                $tips = json_encode([
+                    'thead .group-add' => Text::_('COM_TICKETSTATION_CATEGORY_ADD_FIRST'),
+                    'tbody .group-add' => Text::_('COM_TICKETSTATION_CATEGORY_ADD'),
+                    '.group-remove'    => Text::_('COM_TICKETSTATION_CATEGORY_REMOVE'),
+                    '.group-move'      => Text::_('COM_TICKETSTATION_CATEGORY_MOVE'),
+                ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                Factory::getApplication()->getDocument()->getWebAssetManager()->addInlineScript(
+                    'document.addEventListener("DOMContentLoaded",function(){'
+                    . 'var box=document.querySelector(".ts-categories"),tips=' . $tips . ';if(!box){return;}'
+                    . 'var set=function(){Object.keys(tips).forEach(function(s){box.querySelectorAll(s).forEach(function(b){b.title=tips[s];b.setAttribute("aria-label",tips[s]);});});};'
+                    . 'set();document.addEventListener("subform-row-add",set);});'
                 );
                 ?>
                 <div class="ts-categories"><?= $this->form->getInput('categories'); ?></div>
