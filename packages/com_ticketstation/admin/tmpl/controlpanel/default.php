@@ -64,7 +64,8 @@ $sum28     = array_sum(array_column($this->dailySales, 'tickets'));
 
     // Joomla's own two-way switch: Live | Test. Changing it asks for confirmation, then saves.
     $confirms = [
-        '0' => Text::_('COM_TICKETSTATION_CPANEL_TESTMODE_CONFIRM_LIVE'),
+        // With example events on the site, going live asks to remove them first (it doesn't block).
+        '0' => Text::_($this->demoEvents ? 'COM_TICKETSTATION_CPANEL_TESTMODE_CONFIRM_LIVE_DEMO' : 'COM_TICKETSTATION_CPANEL_TESTMODE_CONFIRM_LIVE'),
         '1' => Text::_('COM_TICKETSTATION_CPANEL_TESTMODE_CONFIRM_TEST'),
     ];
     ?>
@@ -224,6 +225,61 @@ $sum28     = array_sum(array_column($this->dailySales, 'tickets'));
                         </li>
                     <?php } ?>
                 </ol>
+            </div>
+        </div>
+    <?php } ?>
+
+    <?php // EXAMPLE DATA: offered while the shop has no event of its own, listed once loaded (DemoData) ?>
+    <?php if ($this->demoEvents) { ?>
+        <div class="card mb-4 ticketstation-cpanel-demo">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+                    <h2 class="h4 mb-1"><span class="fa fa-flask text-primary me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_DEMO_LIST_TITLE') ?></h2>
+                    <?php if ($this->canDemo) { ?>
+                        <form action="<?= Route::_('index.php?option=com_ticketstation&view=controlpanel'); ?>" method="post" class="m-0"
+                            onsubmit="return tsConfirmSubmit(event, <?= $this->escape(json_encode(Text::_('COM_TICKETSTATION_DEMO_REMOVE_CONFIRM'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)) ?>);">
+                            <input type="hidden" name="option" value="com_ticketstation" />
+                            <input type="hidden" name="controller" value="controlpanel" />
+                            <input type="hidden" name="task" value="removeDemo" />
+                            <?= HTMLHelper::_('form.token'); ?>
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><span class="fa fa-trash me-1" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_DEMO_REMOVE') ?></button>
+                        </form>
+                    <?php } ?>
+                </div>
+                <p class="text-muted"><?= Text::_('COM_TICKETSTATION_DEMO_LIST_INTRO') ?></p>
+                <ul class="list-unstyled mb-0">
+                    <?php foreach ($this->demoEvents as $demo) { ?>
+                        <li class="mb-2">
+                            <a href="<?= Route::_('index.php?option=com_ticketstation&controller=events&task=edit&cid=' . (int) $demo->eventid) ?>" class="fw-semibold"><?= $this->escape($demo->eventname) ?></a>
+                            <?php if ($demo->ticketid) { ?>
+                                &middot; <a href="<?= Route::_('index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . (int) $demo->ticketid) ?>"><?= Text::_('COM_TICKETSTATION_DEMO_LIST_TICKET') ?></a>
+                            <?php } ?>
+                            <?php if ($demo->example !== '') { ?>
+                                <br><span class="small text-muted"><?= Text::_('COM_TICKETSTATION_DEMO_' . $demo->example . '_SHOWS') ?></span>
+                            <?php } ?>
+                        </li>
+                    <?php } ?>
+                </ul>
+            </div>
+        </div>
+    <?php } elseif ($this->canDemo && $this->ownEvents === 0) { ?>
+        <div class="card mb-4 ticketstation-cpanel-demo">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h2 class="h4 mb-1"><span class="fa fa-flask text-primary me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_DEMO_OFFER_TITLE') ?></h2>
+                    <p class="text-muted mb-0"><?= Text::_('COM_TICKETSTATION_DEMO_OFFER_TEXT') ?></p>
+                </div>
+                <form action="<?= Route::_('index.php?option=com_ticketstation&view=controlpanel'); ?>" method="post" class="m-0"
+                    onsubmit="return tsConfirmSubmit(event, <?= $this->escape(json_encode(Text::_($this->testMode ? 'COM_TICKETSTATION_DEMO_LOAD_CONFIRM' : 'COM_TICKETSTATION_DEMO_LOAD_CONFIRM_LIVE'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)) ?>);">
+                    <input type="hidden" name="option" value="com_ticketstation" />
+                    <input type="hidden" name="controller" value="controlpanel" />
+                    <input type="hidden" name="task" value="loadDemo" />
+                    <?php if (!$this->testMode) { ?>
+                        <input type="hidden" name="testmode" value="1" />
+                    <?php } ?>
+                    <?= HTMLHelper::_('form.token'); ?>
+                    <button type="submit" class="btn btn-primary"><span class="fa fa-magic me-1" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_DEMO_LOAD') ?></button>
+                </form>
             </div>
         </div>
     <?php } ?>

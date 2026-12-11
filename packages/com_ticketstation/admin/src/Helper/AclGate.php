@@ -55,6 +55,9 @@ class AclGate
             ''          => self::MANAGE,
             'quickicon' => self::MANAGE,
             'door'      => self::BOXOFFICE,
+            // Example data makes and removes events, tickets and venues, and may switch test mode on
+            'loaddemo'   => 'core.admin',
+            'removedemo' => 'core.admin',
         ],
         'docs' => [
             ''             => self::MANAGE,

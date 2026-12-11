@@ -267,9 +267,10 @@ class DashboardData
             ['COM_TICKETSTATION_CPANEL_START_COMPANY', !self::isCompanyIncomplete($config), 'index.php?option=com_ticketstation&view=configuration#company'],
             // With online payments switched off there is no payment account to set up.
             ['COM_TICKETSTATION_CPANEL_START_PAYMENTS', ProviderRegistry::activeId() === '' || ($provider !== null && $provider->isConfigured()), 'index.php?option=com_ticketstation&view=payments'],
-            ['COM_TICKETSTATION_CPANEL_START_VENUE', $has('#__ticketstation_venues'), 'index.php?option=com_ticketstation&view=venues'],
-            ['COM_TICKETSTATION_CPANEL_START_EVENT', $has('#__ticketstation_events'), 'index.php?option=com_ticketstation&view=events'],
-            ['COM_TICKETSTATION_CPANEL_START_TICKET', $has('#__ticketstation_tickets', $db->quoteName('parent') . ' = 0'), 'index.php?option=com_ticketstation&view=tickets'],
+            // Example data doesn't count: the steps are about the shop's own venue, event and ticket.
+            ['COM_TICKETSTATION_CPANEL_START_VENUE', $has('#__ticketstation_venues', DemoData::notExampleSql(DemoData::VENUE, 'id')), 'index.php?option=com_ticketstation&view=venues'],
+            ['COM_TICKETSTATION_CPANEL_START_EVENT', $has('#__ticketstation_events', DemoData::notExampleSql(DemoData::EVENT, 'eventid')), 'index.php?option=com_ticketstation&view=events'],
+            ['COM_TICKETSTATION_CPANEL_START_TICKET', $has('#__ticketstation_tickets', $db->quoteName('parent') . ' = 0 AND ' . DemoData::notExampleSql(DemoData::TICKET, 'ticketid')), 'index.php?option=com_ticketstation&view=tickets'],
         ];
 
         return array_map(static function ($step) {
@@ -414,6 +415,10 @@ class DashboardData
                 ? 'index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . TicketCategories::parentOf((int) $aligned[0])
                 : 'index.php?option=com_ticketstation&view=tickets',
             'fa-sitemap');
+
+        // Example events on the site: to be removed before the shop goes live.
+        $add('COM_TICKETSTATION_CPANEL_ATTENTION_DEMO', count(DemoData::ids(DemoData::EVENT)),
+            'index.php?option=com_ticketstation&view=events', 'fa-flask', 'secondary');
 
         // Unpaid or pending orders kept out of the automatic cleanup: they hold their tickets
         // until someone pays or deletes them.

@@ -15,6 +15,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Docs;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
@@ -63,6 +64,15 @@ class HtmlView extends BaseHtmlView {
      */
     public $testData;
 
+    /** @var bool  Whether this user may load and remove example data. */
+    public $canDemo = false;
+
+    /** @var object[]  The example events that are loaded, see DemoData::events(). */
+    public $demoEvents = [];
+
+    /** @var int  The number of events that aren't example data. */
+    public $ownEvents = 0;
+
     /** @var string  The name of the payment provider that takes payments, '' when online payments are off. */
     public $providerTitle = '';
 
@@ -94,6 +104,11 @@ class HtmlView extends BaseHtmlView {
         $this->testData      = TestData::summary();
         $provider            = ProviderRegistry::active();
         $this->providerTitle = $provider !== null ? $provider->getTitle() : '';
+
+        // Example data: offered while the shop has no event of its own, listed once loaded.
+        $this->canDemo    = AclGate::can('core.admin');
+        $this->demoEvents = DemoData::events();
+        $this->ownEvents  = DemoData::ownEventCount();
 
         $this->attention    = $model->getAttention($this->config);
         $this->dailySales   = $model->getDailySales();

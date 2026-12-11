@@ -16,10 +16,13 @@ use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
+use Joomla\CMS\Uri\Uri;
 use Joomla\Input\Input;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DashboardData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 
 /**
  * Default Controller of Ticketstation component
@@ -76,6 +79,52 @@ class ControlpanelController extends BaseController {
         header('Cache-Control: private, max-age=0, must-revalidate');
         echo json_encode(['success' => true, 'message' => null, 'messages' => null, 'data' => ['events' => $events]]);
         exit();
+    }
+
+    /**
+     * Loads the example events (DemoData). Only in test mode; from a live shop the button asks
+     * first and sends testmode=1, and test mode is switched on before loading.
+     */
+    public function loadDemo()
+    {
+        $link = Uri::base() . 'index.php?option=com_ticketstation';
+
+        try {
+            if (!Shop::inTestMode() && $this->input->post->getInt('testmode', 0) === 1) {
+                $this->getModel('Payments', 'Administrator')->setTestMode(true);
+            }
+
+            $count = DemoData::load();
+        } catch (\Throwable $e) {
+            $this->setRedirect($link, $e->getMessage(), 'error');
+
+            return;
+        }
+
+        $this->setRedirect($link, Text::plural('COM_TICKETSTATION_DEMO_LOADED', $count));
+    }
+
+    /**
+     * Removes the example events and everything that hangs on them. An example with a real
+     * order stays, and is named.
+     */
+    public function removeDemo()
+    {
+        $link = Uri::base() . 'index.php?option=com_ticketstation';
+
+        try {
+            $result = DemoData::remove();
+        } catch (\Throwable $e) {
+            $this->setRedirect($link, $e->getMessage(), 'error');
+
+            return;
+        }
+
+        if ($result->kept) {
+            $this->app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_DEMO_KEPT', implode(', ', $result->kept)), 'warning');
+        }
+
+        $this->setRedirect($link, Text::plural('COM_TICKETSTATION_DEMO_REMOVED', $result->removed));
     }
 
     /**

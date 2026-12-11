@@ -39,6 +39,13 @@ $bullets = function (string $prefix, int $count) {
             </div>
         </details>
 
+        <details id="docs-controlpanel-demo" class="mb-3 border rounded p-3">
+            <summary class="h5 mb-0"><span class="fa fa-magic me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_CONTROLPANEL_DOCS_DEMO_TITLE') ?></summary>
+            <div class="mt-3">
+                <?php $bullets('COM_TICKETSTATION_CONTROLPANEL_DOCS_DEMO_', 3); ?>
+            </div>
+        </details>
+
         <details id="docs-controlpanel-start" class="mb-3 border rounded p-3">
             <summary class="h5 mb-0"><span class="fa fa-rocket me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_CONTROLPANEL_DOCS_START_TITLE') ?></summary>
             <div class="mt-3">

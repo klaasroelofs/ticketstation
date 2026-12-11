@@ -649,6 +649,17 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_templates` (
   PRIMARY KEY (`mailid`)
 )  ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `#__ticketstation_demo`;
+CREATE TABLE IF NOT EXISTS `#__ticketstation_demo` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_type` varchar(20) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `example` varchar(20) NOT NULL DEFAULT '',
+  `created` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_item` (`item_type`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `#__ticketstation_country`;
 CREATE TABLE IF NOT EXISTS `#__ticketstation_country` (
   `country_id` int(11) NOT NULL AUTO_INCREMENT,

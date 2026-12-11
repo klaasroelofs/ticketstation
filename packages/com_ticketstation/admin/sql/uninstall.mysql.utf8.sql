@@ -33,3 +33,4 @@ DROP TABLE IF EXISTS `#__ticketstation_wallet_passes`;
 
 
 
+DROP TABLE IF EXISTS `#__ticketstation_demo`;
