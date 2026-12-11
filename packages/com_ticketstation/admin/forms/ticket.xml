@@ -686,6 +686,16 @@
                     <option value="0">COM_TICKETSTATION_NO</option>
                     <option value="1">COM_TICKETSTATION_YES</option>
                 </field>
+                <field
+                        name="own_design"
+                        type="radio"
+                        layout="joomla.form.field.radio.switcher"
+                        label="COM_TICKETSTATION_CATEGORY_OWN_DESIGN"
+                        default="0"
+                >
+                    <option value="0">COM_TICKETSTATION_NO</option>
+                    <option value="1">COM_TICKETSTATION_YES</option>
+                </field>
             </form>
         </field>
     </fieldset>

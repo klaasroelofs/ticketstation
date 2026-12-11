@@ -179,21 +179,40 @@ if(isset($this->item->ticketid))
                 <?php
                 // A compact table: narrow number fields, so it fits without scrolling sideways
                 Factory::getApplication()->getDocument()->getWebAssetManager()->addInlineStyle(
-                    '.ts-categories table{width:auto}.ts-categories .control-group{margin:0}.ts-categories .controls{min-width:0}.ts-categories thead th{width:auto!important;white-space:nowrap}.ts-categories td{vertical-align:middle}'
-                    . '.ts-categories input[name$="[ticketname]"]{min-width:12rem}'
-                    . '.ts-categories input[name$="[ticketprice]"]{width:6.5rem}'
-                    . '.ts-categories input[name$="[ticketcode]"]{width:6rem}'
+                    '.ts-categories table{width:auto}.ts-categories .control-group{margin:0}.ts-categories .controls{min-width:0}.ts-categories thead th{width:auto!important;white-space:nowrap}.ts-categories td{vertical-align:middle}.ts-categories td,.ts-categories th{padding-left:.4rem!important;padding-right:.4rem!important}.ts-categories .switcher{width:6rem}'
+                    . '.ts-categories input[name$="[ticketname]"]{min-width:9rem}'
+                    . '.ts-categories input[name$="[ticketprice]"]{width:5.5rem}'
+                    . '.ts-categories input[name$="[ticketcode]"]{width:5.5rem}'
                     . '.ts-categories input[name$="[vat_percentage]"],.ts-categories input[name$="[min_qty]"],'
-                    . '.ts-categories input[name$="[max_qty]"],.ts-categories input[name$="[starting_total_tickets]"]{width:5rem}'
-                    . '.ts-categories .field-calendar .input-group{flex-wrap:nowrap}.ts-categories .field-calendar input{width:9.5rem}'
+                    . '.ts-categories input[name$="[max_qty]"],.ts-categories input[name$="[starting_total_tickets]"]{width:4.5rem}'
+                    . '.ts-categories .field-calendar .input-group{flex-wrap:nowrap}.ts-categories .field-calendar input{width:8.5rem}'
                 );
                 ?>
                 <div class="ts-categories"><?= $this->form->getInput('categories'); ?></div>
-                <p class="small text-muted mt-2"><?= Text::_('COM_TICKETSTATION_CATEGORY_SALE_UNTIL_DESC'); ?> <?= Text::_('COM_TICKETSTATION_CATEGORIES_NOTE'); ?></p>
+                <p class="small text-muted mt-2"><?= Text::_('COM_TICKETSTATION_CATEGORY_SALE_UNTIL_DESC'); ?> <?= Text::_('COM_TICKETSTATION_CATEGORIES_NOTE'); ?> <?= Text::_('COM_TICKETSTATION_CATEGORY_OWN_DESIGN_DESC'); ?></p>
+                <?php
+                $ownDesigns = array_filter(TicketCategories::formRows((int) $this->item->ticketid), static fn ($row) => (int) $row['own_design'] === 1);
+
+                if ($ownDesigns) { ?>
+                    <p class="mb-0"><?= Text::_('COM_TICKETSTATION_CATEGORY_DESIGN_LINKS'); ?>
+                        <?php foreach ($ownDesigns as $row) { ?>
+                            <a class="btn btn-sm btn-outline-secondary ms-1" href="<?= Route::_('index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . (int) $row['ticketid']); ?>"><span class="icon-image" aria-hidden="true"></span> <?= htmlspecialchars($row['ticketname'], ENT_QUOTES, 'UTF-8'); ?></a>
+                        <?php } ?>
+                    </p>
+                <?php } ?>
                 <?= HTMLHelper::_('uitab.endTab'); ?>
             <?php } ?>
 
            <?= HTMLHelper::_('uitab.addTab', 'myTab', 'ticketlayout', Text::_('COM_TICKETSTATION_TICKET_LAYOUT_SETTINGS')); ?>
+            <?php
+            // A category without a design of its own prints like its ticket: its own fields stay in the
+            // form (and are saved unchanged) but out of sight
+            $parentLayout = (int) ($this->item->parent ?? 0) > 0 && (int) ($this->item->own_design ?? 0) === 0;
+
+            if ($parentLayout) { ?>
+                <div class="alert alert-info"><?= Text::_('COM_TICKETSTATION_CATEGORY_USES_PARENT_DESIGN'); ?></div>
+            <?php } ?>
+            <div<?= $parentLayout ? ' class="d-none"' : ''; ?>>
             <div class="row">
 
                 <div class="col-md-6">
@@ -400,6 +419,7 @@ if(isset($this->item->ticketid))
 
             </div>
             </details>
+            </div>
             <?= HTMLHelper::_('uitab.endTab'); ?>
 
             <?= HTMLHelper::_('uitab.endTabSet'); ?>

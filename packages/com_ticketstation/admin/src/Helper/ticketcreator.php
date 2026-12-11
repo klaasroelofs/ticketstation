@@ -104,6 +104,10 @@ class ticketcreator
         $db->setQuery($query);
         $order = $db->loadObject();
 
+        ## A price category without a design of its own prints with its parent ticket's design and
+        ## layout (TicketCategories::applyLayout())
+        $layoutTicket = TicketCategories::applyLayout($order);
+
         ## The font chosen on the ticket's Ticket Layout tab
         $this->font = TicketFont::family($order->ticket_font ?? null);
 
@@ -165,7 +169,7 @@ class ticketcreator
         $pdf->AddPage($order->ticket_orientation, $ticket_size);
 
         ## Background: the built-in layout, or the uploaded design (see TicketDesign)
-        if(DefaultTicketLayout::applies($order->ticketid))
+        if(DefaultTicketLayout::applies($layoutTicket))
         {
             ## No design uploaded for this ticket: use the built-in layout, and its default
             ## fields as well when no field positions have been filled in for this ticket.
@@ -182,7 +186,7 @@ class ticketcreator
         else
         {
             ## The uploaded design (JPG or PDF), stretched over the whole page.
-            TicketDesign::draw($pdf, $order->ticketid);
+            TicketDesign::draw($pdf, $layoutTicket);
         }
 
         ## EVENTNAME

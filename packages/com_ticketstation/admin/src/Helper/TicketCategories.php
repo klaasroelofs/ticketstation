@@ -220,6 +220,166 @@ class TicketCategories
     }
 
     /**
+     * The parent tickets whose categories are all switched off. Such a ticket is not on sale: it
+     * is never sold as itself, so it stays unpublished (ticket save, list toggle, automatic
+     * publishing) until a category is switched on again.
+     *
+     * @param   int[]|null  $among  only these tickets; null for all
+     *
+     * @return  int[]
+     */
+    public static function allOff(?array $among = null): array
+    {
+        if ($among !== null && !$among)
+        {
+            return [];
+        }
+
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select($db->quoteName('parent'))
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('parent') . ' > 0')
+            ->group($db->quoteName('parent'))
+            ->having('MAX(' . $db->quoteName('active') . ') = 0');
+
+        if ($among !== null)
+        {
+            $query->where($db->quoteName('parent') . ' IN (' . implode(',', array_map('intval', $among)) . ')');
+        }
+
+        $db->setQuery($query);
+
+        return array_map('intval', $db->loadColumn());
+    }
+
+    /**
+     * The ticket whose design (eTicket-<id>.jpg/.pdf) and layout fields a ticket prints with: a
+     * category without a design of its own (own_design) prints like its parent ticket.
+     */
+    public static function layoutTicket(int $ticketId): int
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select([$db->quoteName('parent'), $db->quoteName('own_design')])
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('ticketid') . ' = ' . $ticketId));
+        $row = $db->loadObject();
+
+        return $row && (int) $row->parent > 0 && (int) $row->own_design === 0 ? (int) $row->parent : $ticketId;
+    }
+
+    /**
+     * Whether a column of the tickets table belongs to the printed layout (Ticket layout tab): size,
+     * orientation, font, alignment and the colour, size and position of every field.
+     */
+    public static function isLayoutColumn(string $column): bool
+    {
+        return in_array($column, ['ticket_size', 'override_ticketsize', 'ticket_orientation', 'ticket_font',
+                'ticket_textalign', 'qrcode_width'], true)
+            || (bool) preg_match('/_(fontcolor|fontsize|position|prependtext|prependtext_print|centered)$/', $column);
+    }
+
+    /**
+     * Puts the layout fields of the ticket it prints like (layoutTicket()) on a row with the columns
+     * of a ticket, such as the order row of ticketcreator.
+     *
+     * @return  int  the ticket whose design file to draw
+     */
+    public static function applyLayout(object $row): int
+    {
+        $ticketId = (int) ($row->ticketid ?? 0);
+        $layoutId = self::layoutTicket($ticketId);
+
+        if ($layoutId === $ticketId)
+        {
+            return $ticketId;
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select('*')
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('ticketid') . ' = ' . $layoutId));
+        $layout = $db->loadAssoc();
+
+        foreach ((array) $layout as $column => $value)
+        {
+            if (self::isLayoutColumn($column))
+            {
+                $row->$column = $value;
+            }
+        }
+
+        return $layoutId;
+    }
+
+    /**
+     * 2.45.0-rc3: a category prints like its parent unless own_design is on. Switches it on, once,
+     * for the existing child tickets that printed differently from their parent: with a design
+     * file of their own, or, where neither has one, with other layout fields. A child without a
+     * design whose parent has one now prints with the parent's design.
+     *
+     * @param   bool  $fresh  a new install: there is nothing to convert
+     */
+    public static function convertDesigns(bool $fresh = false): void
+    {
+        $params = self::params();
+
+        if ((int) $params->get('categories_designs_converted', 0) === 1)
+        {
+            return;
+        }
+
+        if (!$fresh)
+        {
+            $db     = Factory::getContainer()->get('DatabaseDriver');
+            $folder = JPATH_ADMINISTRATOR . '/components/com_ticketstation/assets/etickets/eTicket-';
+            $file   = static fn ($id) => file_exists($folder . (int) $id . '.jpg') || file_exists($folder . (int) $id . '.pdf');
+
+            $db->setQuery('SELECT c.*, p.ticketid AS parent_id FROM ' . $db->quoteName('#__ticketstation_tickets') . ' AS c'
+                . ' INNER JOIN ' . $db->quoteName('#__ticketstation_tickets') . ' AS p ON p.' . $db->quoteName('ticketid') . ' = c.' . $db->quoteName('parent'));
+
+            foreach ($db->loadAssocList() as $child)
+            {
+                $own = $file($child['ticketid']);
+
+                if (!$own && !$file($child['parent_id']))
+                {
+                    $db->setQuery($db->getQuery(true)
+                        ->select('*')
+                        ->from($db->quoteName('#__ticketstation_tickets'))
+                        ->where($db->quoteName('ticketid') . ' = ' . (int) $child['parent_id']));
+                    $parent = $db->loadAssoc();
+
+                    foreach ($child as $column => $value)
+                    {
+                        if (self::isLayoutColumn($column) && (string) $value !== (string) ($parent[$column] ?? ''))
+                        {
+                            $own = true;
+                            break;
+                        }
+                    }
+                }
+
+                if ($own)
+                {
+                    $db->setQuery($db->getQuery(true)
+                        ->update($db->quoteName('#__ticketstation_tickets'))
+                        ->set($db->quoteName('own_design') . ' = 1')
+                        ->where($db->quoteName('ticketid') . ' = ' . (int) $child['ticketid']))
+                        ->execute();
+                }
+            }
+        }
+
+        $params->set('categories_designs_converted', 1);
+        self::saveParams($params);
+    }
+
+    /**
      * The categories of a parent ticket as rows of the table on its tab (the subform
      * "categories" of forms/ticket.xml). Verkoop tot (sale_stop) is only filled in for a category
      * with a sales stop of its own.
@@ -237,7 +397,7 @@ class TicketCategories
 
         $db->setQuery($db->getQuery(true)
             ->select(['ticketid', 'ticketname', 'ticketcode', 'ticketprice', 'vat_percentage', 'min_qty', 'max_qty',
-                'starting_total_tickets', 'active', 'own_sale_stop', 'use_sale_stop', 'sale_stop'])
+                'starting_total_tickets', 'active', 'own_sale_stop', 'use_sale_stop', 'sale_stop', 'own_design'])
             ->from($db->quoteName('#__ticketstation_tickets'))
             ->where($db->quoteName('parent') . ' = ' . $parentId)
             ->order($db->quoteName('ticketid') . ' ASC'));
@@ -259,6 +419,7 @@ class TicketCategories
                 'starting_total_tickets' => $child->starting_total_tickets,
                 'sale_stop'              => $own ? $child->sale_stop : '',
                 'active'                 => (int) $child->active,
+                'own_design'             => (int) $child->own_design,
             ];
         }
 
@@ -291,12 +452,13 @@ class TicketCategories
         }
 
         $db->setQuery($db->getQuery(true)
-            ->select([$db->quoteName('ticketid'), $db->quoteName('ticketname')])
+            ->select([$db->quoteName('ticketid'), $db->quoteName('ticketname'), $db->quoteName('own_design')])
             ->from($db->quoteName('#__ticketstation_tickets'))
             ->where($db->quoteName('parent') . ' = ' . $parentId));
-        $existing = $db->loadAssocList('ticketid', 'ticketname');
+        $existing = $db->loadAssocList('ticketid');
 
-        $kept = [];
+        $kept     = [];
+        $designed = [];
 
         foreach ($rows as $row)
         {
@@ -323,6 +485,7 @@ class TicketCategories
                 'max_qty'        => max(0, (int) ($row['max_qty'] ?? 0)),
                 'active'         => (int) ($row['active'] ?? 1) === 1 ? 1 : 0,
                 'own_sale_stop'  => $own ? 1 : 0,
+                'own_design'     => (int) ($row['own_design'] ?? 0) === 1 ? 1 : 0,
             ];
 
             // Not in the table when the capacity is shared: leave it as it is
@@ -346,6 +509,11 @@ class TicketCategories
                 $db->updateObject('#__ticketstation_tickets', $object, 'ticketid');
                 $kept[$id] = true;
 
+                if ($fields['own_design'] === 1 && (int) $existing[$id]['own_design'] === 0)
+                {
+                    $designed[] = $id;
+                }
+
                 continue;
             }
 
@@ -358,12 +526,25 @@ class TicketCategories
             unset($object->ticketid, $object->created, $object->modified);
             $db->insertObject('#__ticketstation_tickets', $object, 'ticketid');
             $kept[(int) $object->ticketid] = true;
+
+            if ($fields['own_design'] === 1)
+            {
+                $designed[] = (int) $object->ticketid;
+            }
+        }
+
+        // Own design switched on: start from the parent's design and layout
+        foreach ($designed as $id)
+        {
+            self::copyDesign($parent, $id);
         }
 
         $switchedOff = [];
 
-        foreach ($existing as $id => $name)
+        foreach ($existing as $id => $category)
         {
+            $name = $category['ticketname'];
+
             if (isset($kept[(int) $id]))
             {
                 continue;
@@ -386,11 +567,67 @@ class TicketCategories
                 ->where($db->quoteName('ticketid') . ' = ' . (int) $id))
                 ->execute();
             self::forgetAligned((int) $id);
+            self::deleteDesign((int) $id);
         }
 
         self::mirror($parentId);
 
         return $switchedOff;
+    }
+
+    /**
+     * Gives a category the design file and layout fields of its parent, as the start of a design of
+     * its own. A category that still has a design file (Own design switched off and on again) keeps
+     * its design and layout.
+     *
+     * @param   array  $parent  the parent ticket's row
+     */
+    private static function copyDesign(array $parent, int $categoryId): void
+    {
+        $folder = JPATH_ADMINISTRATOR . '/components/com_ticketstation/assets/etickets/eTicket-';
+
+        if (is_file($folder . $categoryId . '.pdf') || is_file($folder . $categoryId . '.jpg'))
+        {
+            return;
+        }
+
+        $db     = Factory::getContainer()->get('DatabaseDriver');
+        $layout = ['ticketid' => $categoryId];
+
+        foreach ($parent as $column => $value)
+        {
+            if (self::isLayoutColumn($column))
+            {
+                $layout[$column] = $value;
+            }
+        }
+
+        $object = (object) $layout;
+        $db->updateObject('#__ticketstation_tickets', $object, 'ticketid');
+
+        foreach (['pdf', 'jpg'] as $ext)
+        {
+            if (is_file($folder . (int) $parent['ticketid'] . '.' . $ext))
+            {
+                copy($folder . (int) $parent['ticketid'] . '.' . $ext, $folder . $categoryId . '.' . $ext);
+            }
+        }
+    }
+
+    /**
+     * Deletes the design file of a ticket, if it has one.
+     */
+    private static function deleteDesign(int $ticketId): void
+    {
+        foreach (['pdf', 'jpg'] as $ext)
+        {
+            $file = JPATH_ADMINISTRATOR . '/components/com_ticketstation/assets/etickets/eTicket-' . $ticketId . '.' . $ext;
+
+            if (is_file($file))
+            {
+                unlink($file);
+            }
+        }
     }
 
     /**

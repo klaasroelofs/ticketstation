@@ -39,6 +39,12 @@ defined('_JEXEC') or die('Restricted access');
             'NOT ' . self::endedSql($db)
         );
 
+        ## A ticket whose categories are all switched off has nothing to sell
+        if ($allOff = TicketCategories::allOff())
+        {
+            $conditions[] = $db->quoteName('ticketid') . ' NOT IN (' . implode(',', $allOff) . ')';
+        }
+
         $query->update($db->quoteName('#__ticketstation_tickets'))->set($fields)->where($conditions);
 
         $db->setQuery($query);

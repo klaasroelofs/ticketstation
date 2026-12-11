@@ -332,6 +332,7 @@ CREATE TABLE IF NOT EXISTS `#__ticketstation_tickets` (
   `use_sale_stop` tinyint(1) NOT NULL DEFAULT '0',
   `sale_stop` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `own_sale_stop` tinyint(1) NOT NULL DEFAULT 0,
+  `own_design` tinyint(1) NOT NULL DEFAULT 0,
   `ticket_size` varchar(2) NOT NULL,
   `override_ticketsize` varchar(50) NOT NULL,
   `ticket_orientation` varchar(1) NOT NULL,

@@ -253,6 +253,7 @@ class com_ticketstationInstallerScript extends InstallerScript
             }
 
             $class::convert($fresh);
+            $class::convertDesigns($fresh);
         }
         catch (\Throwable $e)
         {

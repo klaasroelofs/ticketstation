@@ -12,6 +12,7 @@ namespace Ticketstation\Component\Ticketstation\Administrator\Model;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\ListModel;
 use Joomla\CMS\Pagination\Pagination;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
@@ -210,6 +211,17 @@ class TicketsModel extends ListModel
             $categories = TicketCategories::categoriesAmong($cid);
             TicketCategories::setActive($categories, (int) $publish === 1);
             $cid = array_values(array_diff($cid, $categories));
+
+            ## A ticket whose categories are all switched off has nothing to sell
+            if ((int) $publish === 1 && ($allOff = TicketCategories::allOff($cid)))
+            {
+                $db->setQuery($db->getQuery(true)
+                    ->select($db->quoteName('ticketname'))
+                    ->from($db->quoteName('#__ticketstation_tickets'))
+                    ->where($db->quoteName('ticketid') . ' IN (' . implode(',', $allOff) . ')'));
+                Factory::getApplication()->enqueueMessage(Text::sprintf('COM_TICKETSTATION_CATEGORIES_ALL_OFF_NOT_PUBLISHED', implode(', ', $db->loadColumn())), 'warning');
+                $cid = array_values(array_diff($cid, $allOff));
+            }
 
             if (!$cid)
             {

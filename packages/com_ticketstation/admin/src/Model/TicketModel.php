@@ -228,6 +228,22 @@ class TicketModel extends AdminModel
             if ($switchedOff) {
                 $app->enqueueMessage(Text::sprintf('COM_TICKETSTATION_CATEGORIES_SWITCHED_OFF', implode(', ', $switchedOff)), 'warning');
             }
+
+            // All categories switched off: nothing to sell, and never the ticket itself
+            if (TicketCategories::allOff([(int) $this->ticketid])) {
+                $db = Factory::getContainer()->get('DatabaseDriver');
+
+                $db->setQuery($db->getQuery(true)
+                    ->update($db->quoteName('#__ticketstation_tickets'))
+                    ->set($db->quoteName('published') . ' = 0')
+                    ->where($db->quoteName('ticketid') . ' = ' . (int) $this->ticketid)
+                    ->where($db->quoteName('published') . ' = 1'))
+                    ->execute();
+
+                if ($db->getAffectedRows() > 0) {
+                    $app->enqueueMessage(Text::_('COM_TICKETSTATION_CATEGORIES_ALL_OFF'), 'warning');
+                }
+            }
         }
 
         // A parent passes its sale state on to its categories, a category takes it from its parent
