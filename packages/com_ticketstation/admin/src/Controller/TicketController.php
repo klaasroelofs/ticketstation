@@ -21,6 +21,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DefaultTicketLayout;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\EventMail;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Pdf;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketDesign;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketLayoutFields;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketPreviewCreator;
@@ -66,6 +67,24 @@ class TicketController extends FormController
         $app 	    = Factory::getApplication();
         $model	    = $this->getModel('ticket');
         $data       = $this->input->post->get('jform', array(), 'array');
+
+        // A category gets everything but its design and layout from its parent ticket's tab
+        // Price categories and sections: only those are saved here
+        if (TicketCategories::categoryOf((int) ($data['ticketid'] ?? 0)) > 0) {
+            $layout = ['ticketid' => (int) $data['ticketid'], 'copy_ticket' => (int) ($data['copy_ticket'] ?? 0), 'jquerselect' => (int) ($data['jquerselect'] ?? 0)];
+
+            foreach ($data as $column => $value) {
+                if (TicketCategories::isLayoutColumn((string) $column)) {
+                    $layout[$column] = $value;
+                }
+            }
+
+            $saved = $model->store($layout);
+            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . (int) $data['ticketid'],
+                Text::_($saved ? 'COM_TICKETSTATION_TICKET_SAVED' : 'COM_TICKETSTATION_TICKET_SAVED_FAILED'));
+
+            return $saved;
+        }
 
         $data['startdate'] = Date::fromForm($data['startdate'] ?? '');
         $data['enddate'] = Date::fromForm($data['enddate'] ?? '', $data['startdate']);
@@ -128,13 +147,23 @@ class TicketController extends FormController
     public function save($cachable = false, $urlparams = [])
     {
         if ($this->apply()) {
-            $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=Tickets', Text::_('COM_TICKETSTATION_TICKET_SAVED'));
+            $this->setRedirect($this->closeUrl(), Text::_('COM_TICKETSTATION_TICKET_SAVED'));
         }
     }
 
     public function cancel($cachable = false, $urlparams = [])
     {
-        $this->setRedirect(Uri::base() . 'index.php?option=com_ticketstation&view=Tickets');
+        $this->setRedirect($this->closeUrl());
+    }
+
+    ## Where closing goes: the ticket list, or for a category back to its parent ticket
+    private function closeUrl(): string
+    {
+        $parent = TicketCategories::categoryOf((int) ($this->input->post->get('jform', [], 'array')['ticketid'] ?? 0));
+
+        return Uri::base() . ($parent > 0
+            ? 'index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . $parent
+            : 'index.php?option=com_ticketstation&view=Tickets');
     }
 
     ## "Save & Seat Plan": saves the ticket like Apply, then opens its seat plan editor, so

@@ -872,7 +872,17 @@ class TicketCategories
     }
 
     /**
-     * The parent of a ticket: its own id for a parent ticket, 0 when it doesn't exist.
+     * The parent ticket of a category; 0 for a parent ticket or a ticket that does not exist.
+     */
+    public static function categoryOf(int $ticketId): int
+    {
+        $parent = self::parentOf($ticketId);
+
+        return $parent !== $ticketId ? $parent : 0;
+    }
+
+    /**
+     * The parent ticket of a category, or the ticket itself when it is a parent (0 when unknown).
      */
     public static function parentOf(int $ticketId): int
     {

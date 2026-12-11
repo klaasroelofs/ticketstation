@@ -134,15 +134,29 @@ if(isset($this->item->ticketid))
 
     <div class="card">
         <div class="card-body">
-            <?= HTMLHelper::_('uitab.startTabSet', 'myTab', ['active' => 'main_settings', 'recall' => true, 'breakpoint' => 768]); ?>
+            <?php
+            // A category: name, price and sale come from its ticket's tab Price categories and
+            // sections, so only its design and layout are shown. The other fields stay in the form,
+            // out of sight, for the preview; the controller saves only the layout.
+            $isCategory = (int) ($this->item->parent ?? 0) > 0;
 
-            <?= HTMLHelper::_('uitab.addTab', 'myTab', 'main_settings', Text::_('COM_TICKETSTATION_TICKET_MAIN_SETTINGS')); ?>
+            if ($isCategory) {
+                $parentLink = '<a href="' . Route::_('index.php?option=com_ticketstation&controller=tickets&task=edit&cid=' . (int) $this->item->parent) . '">'
+                    . $this->escape((string) $this->parentName) . '</a>';
+                ?>
+                <div class="alert alert-info"><?= Text::sprintf('COM_TICKETSTATION_CATEGORY_PAGE', $this->escape((string) $this->item->ticketname), $parentLink); ?></div>
+                <div class="d-none">
+            <?php } else { ?>
+                <?= HTMLHelper::_('uitab.startTabSet', 'myTab', ['active' => 'main_settings', 'recall' => true, 'breakpoint' => 768]); ?>
+            <?php } ?>
+
+            <?= $isCategory ? '' : HTMLHelper::_('uitab.addTab', 'myTab', 'main_settings', Text::_('COM_TICKETSTATION_TICKET_MAIN_SETTINGS')); ?>
             <div class="row">
                 <?= $this->form->renderFieldset('main_settings'); ?>
             </div>
-            <?= HTMLHelper::_('uitab.endTab'); ?>
+            <?= $isCategory ? '' : HTMLHelper::_('uitab.endTab'); ?>
 
-            <?= HTMLHelper::_('uitab.addTab', 'myTab', 'ticketdetails', Text::_('COM_TICKETSTATION_TICKET_DETAIL_SETTINGS')); ?>
+            <?= $isCategory ? '' : HTMLHelper::_('uitab.addTab', 'myTab', 'ticketdetails', Text::_('COM_TICKETSTATION_TICKET_DETAIL_SETTINGS')); ?>
             <div class="row">
                 <div class="col-md-6">
                     <?= $this->form->renderFieldset('ticket_details_1'); ?>
@@ -169,7 +183,12 @@ if(isset($this->item->ticketid))
                     <?= $this->form->renderFieldset('ticket_details_3'); ?>
                 </div>
             </div>
-            <?= HTMLHelper::_('uitab.endTab'); ?>
+            <?= $isCategory ? '' : HTMLHelper::_('uitab.endTab'); ?>
+
+            <?php if ($isCategory) { ?>
+                </div>
+                <?= HTMLHelper::_('uitab.startTabSet', 'myTab', ['active' => 'ticketlayout', 'breakpoint' => 768]); ?>
+            <?php } ?>
 
             <?php // The price categories and sections of a parent ticket (TicketCategories) ?>
             <?php if ($this->form->getField('categories')) { ?>

@@ -26,6 +26,7 @@ class HtmlView extends BaseHtmlView
 {
     protected $form;
     protected $item;
+    protected $parentName = '';
 
     function display($tpl = null)
     {
@@ -33,6 +34,11 @@ class HtmlView extends BaseHtmlView
         $model       = $this->getModel();
         $this->form  = $model->getForm();
         $this->item  = $model->getItem();
+
+        // The name of the ticket a category belongs to, for the link on its page
+        $this->parentName = (int) ($this->item->parent ?? 0) > 0
+            ? (string) ((new \Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket)->getTicketDetailsById((int) $this->item->parent)->ticketname ?? '')
+            : '';
 
         // Set up the toolbar
         $add_edit = empty($this->item->ticketid) ? Text::_('COM_TICKETSTATION_ADD') : Text::_('COM_TICKETSTATION_EDIT');

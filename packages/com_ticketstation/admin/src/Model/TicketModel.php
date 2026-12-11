@@ -65,7 +65,7 @@ class TicketModel extends AdminModel
 
         // How capacity is split between a parent and its child tickets is chosen on the
         // parent; a child that shares the parent's capacity has none of its own to enter.
-        $parentId = (int) $form->getValue('parent');
+        $parentId = TicketCategories::categoryOf((int) $form->getValue('ticketid'));
 
         if ($parentId <= 0)
         {
