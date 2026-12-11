@@ -12,7 +12,13 @@
  * figures and chart, the availability table and the Needs attention list (ControlpanelModel).
  */
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Router\Route;
+use Joomla\CMS\Session\Session;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\AclGate;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Shop;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -43,6 +49,33 @@ $bullets = function (string $prefix, int $count) {
             <summary class="h5 mb-0"><span class="fa fa-magic me-2" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_CONTROLPANEL_DOCS_DEMO_TITLE') ?></summary>
             <div class="mt-3">
                 <?php $bullets('COM_TICKETSTATION_CONTROLPANEL_DOCS_DEMO_', 3); ?>
+                <?php // Also for a shop with events of its own, where the control panel doesn't offer it. ?>
+                <?php if (AclGate::can('core.admin')) { ?>
+                    <?php if (DemoData::present()) { ?>
+                        <p class="mt-3 mb-0"><a href="<?= Route::_('index.php?option=com_ticketstation&view=controlpanel') ?>"><?= Text::_('COM_TICKETSTATION_DEMO_DOCS_LOADED') ?></a></p>
+                    <?php } else { ?>
+                        <?php
+                        Factory::getApplication()->getDocument()->getWebAssetManager()->useScript('joomla.dialog');
+                        Text::script('WARNING');
+                        Text::script('JYES');
+                        Text::script('JNO');
+                        $confirm = Text::_(Shop::inTestMode() ? 'COM_TICKETSTATION_DEMO_LOAD_CONFIRM' : 'COM_TICKETSTATION_DEMO_LOAD_CONFIRM_LIVE');
+                        ?>
+                        <?php
+                        // This page is one big form already (adminForm), and a form inside it would be
+                        // dropped by the browser, so the button builds its own form when confirmed.
+                        $post = ['option' => 'com_ticketstation', 'controller' => 'controlpanel', 'task' => 'loadDemo', Session::getFormToken() => '1'];
+                        if (!Shop::inTestMode()) {
+                            $post['testmode'] = '1';
+                        }
+                        $js = json_encode(['url' => Route::_('index.php?option=com_ticketstation&view=controlpanel', false), 'post' => $post, 'confirm' => $confirm], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+                        ?>
+                        <p class="mt-3 mb-0">
+                            <button type="button" class="btn btn-primary" data-ts-demo-load="<?= $this->escape($js) ?>"
+                                onclick="var d = JSON.parse(this.dataset.tsDemoLoad); import('joomla.dialog').then(function (m) { return m.default.confirm(d.confirm, Joomla.Text._('WARNING', 'Warning')); }).catch(function () { return window.confirm(d.confirm); }).then(function (ok) { if (!ok) { return; } var f = document.createElement('form'); f.method = 'post'; f.action = d.url; Object.keys(d.post).forEach(function (k) { var i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = d.post[k]; f.appendChild(i); }); document.body.appendChild(f); f.submit(); });"><span class="fa fa-magic me-1" aria-hidden="true"></span><?= Text::_('COM_TICKETSTATION_DEMO_LOAD') ?></button>
+                        </p>
+                    <?php } ?>
+                <?php } ?>
             </div>
         </details>
 
