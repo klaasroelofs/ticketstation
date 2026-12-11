@@ -385,6 +385,12 @@ if(isset($this->item->ticketid))
                     <?= $this->form->renderFieldset('ticket_layout_ticketname'); ?>
 
                     <h3>
+                        <?= Text::_('COM_TICKETSTATION_LAYOUT_CATEGORY'); ?>
+                    </h3>
+                    <hr />
+                    <?= $this->form->renderFieldset('ticket_layout_category'); ?>
+
+                    <h3>
                         <?= Text::_('COM_TICKETSTATION_FREETEXT_1'); ?>
                     </h3>
                     <hr />
@@ -625,7 +631,7 @@ if(isset($this->item->ticketid))
                     return;
                 }
 
-                var fields = ['eventname', 'ticketname', 'freetext_1', 'ticketdate', 'doors_open', 'venue', 'ticketprice', 'orderdate',
+                var fields = ['eventname', 'ticketname', 'category', 'freetext_1', 'ticketdate', 'doors_open', 'venue', 'ticketprice', 'orderdate',
                     'client', 'orderticketindex', 'ordernumber', 'seatnumber', 'orderreference'];
                 var names = [];
 

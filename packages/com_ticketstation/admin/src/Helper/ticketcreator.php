@@ -177,7 +177,7 @@ class ticketcreator
 
             if(!DefaultTicketLayout::hasFields($order))
             {
-                foreach(DefaultTicketLayout::defaultFields($pdf, $this->align) as $key => $value)
+                foreach(DefaultTicketLayout::defaultFields($pdf, $this->align, TicketCategories::hasCategories((int) $order->ticketid)) as $key => $value)
                 {
                     $order->$key = $value;
                 }
@@ -201,7 +201,9 @@ class ticketcreator
             $this->printText($pdf, PdfEncoding::text($order->eventname));
         }
 
-        ## TICKETNAME
+        ## TICKETNAME: the name of the ticket, also for a category (TicketCategories::printNames())
+        $printNames = TicketCategories::printNames((int) $order->ticketid);
+
         if(strpos($order->ticketname_position, '-') !== false)
         {
             $position = explode("-", $order->ticketname_position);
@@ -210,7 +212,19 @@ class ticketcreator
             $pdf->SetTextColor($rgb['r'], $rgb['g'], $rgb['b']);
             $pdf->SetXY($position[0], $position[1]);
 
-            $this->printText($pdf, PdfEncoding::text($order->ticketname));
+            $this->printText($pdf, PdfEncoding::text($printNames[0]));
+        }
+
+        ## CATEGORY: the price category or section, empty for a ticket without categories
+        if($printNames[1] !== '' && strpos((string) ($order->category_position ?? ''), '-') !== false)
+        {
+            $position = explode("-", $order->category_position);
+            $pdf->SetFont($this->font, 'B', $order->category_fontsize ?: 10);
+            $rgb = $this->hexToRgb($order->category_fontcolor ?: '000000');
+            $pdf->SetTextColor($rgb['r'], $rgb['g'], $rgb['b']);
+            $pdf->SetXY($position[0], $position[1]);
+
+            $this->printText($pdf, PdfEncoding::text($printNames[1]));
         }
 
         ## ORDERREFERENCE

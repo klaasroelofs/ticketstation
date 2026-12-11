@@ -42,7 +42,7 @@ class TicketPreviewCreator
     function generate($ticketid, array $data)
     {
         $creator = new ticketcreator($ticketid);
-        $texts   = $this->sampleTexts($data);
+        $texts   = $this->sampleTexts($data, (int) $ticketid);
 
         ## Ticket size, same rules as ticketcreator::doPDF()
         if (!empty($data['override_ticketsize'])) {
@@ -67,15 +67,16 @@ class TicketPreviewCreator
             DefaultTicketLayout::drawBackground($pdf);
 
             if (!DefaultTicketLayout::hasFields($data)) {
-                $data = array_merge($data, DefaultTicketLayout::defaultFields($pdf, $this->align));
+                $data = array_merge($data, DefaultTicketLayout::defaultFields($pdf, $this->align, TicketCategories::hasCategories((int) $ticketid)));
             }
         } else {
             TicketDesign::draw($pdf, $ticketid);
         }
 
-        ## EVENTNAME / TICKETNAME / FREE TEXT 1 all share the same drawing rules.
+        ## EVENTNAME / TICKETNAME / CATEGORY / FREE TEXT 1 all share the same drawing rules.
         $this->writeField($pdf, $creator, $data, 'eventname', $texts['eventname']);
         $this->writeField($pdf, $creator, $data, 'ticketname', $texts['ticketname']);
+        $this->writeField($pdf, $creator, $data, 'category', $texts['category']);
         $this->writeField($pdf, $creator, $data, 'freetext_1', $texts['freetext_1']);
 
         ## ORDERREFERENCE
@@ -249,7 +250,7 @@ class TicketPreviewCreator
      * "client_orderedby" and "client_name" are printed on one line, or on two lines on A5
      * (see generate()); "orderticketindex" is printed after the optional prepend text.
      */
-    public function sampleTexts(array $data): array
+    public function sampleTexts(array $data, int $ticketid = 0): array
     {
         $db    = Factory::getContainer()->get('DatabaseDriver');
         $dummy = $this->getDummyContent();
@@ -266,6 +267,17 @@ class TicketPreviewCreator
             if (trim((string) ($data[$key] ?? '')) !== '') {
                 $dummy[$key] = trim((string) $data[$key]);
             }
+        }
+
+        ## A category prints the name of its ticket and its own name; a ticket with categories
+        ## shows its first category as the sample
+        $dummy['category'] = Text::_('COM_TICKETSTATION_PREVIEW_SAMPLE_CATEGORY');
+
+        if (($parent = TicketCategories::categoryOf($ticketid)) > 0) {
+            $dummy['category']   = $dummy['ticketname'];
+            $dummy['ticketname'] = TicketCategories::printNames($parent)[0];
+        } elseif ($ticketid > 0 && ($first = array_column(TicketCategories::formRows($ticketid), 'ticketname'))) {
+            $dummy['category'] = (string) reset($first);
         }
 
         if (trim((string) ($data['startdate'] ?? '')) !== '' && strtotime($data['startdate']) !== false) {
@@ -325,6 +337,7 @@ class TicketPreviewCreator
         return [
             'eventname'        => $dummy['eventname'],
             'ticketname'       => $dummy['ticketname'],
+            'category'         => $dummy['category'],
             'freetext_1'       => $dummy['freetext_1'],
             'orderreference'   => $dummy['order_reference'],
             'ticketdate'       => TicketLanguage::_('COM_TICKETSTATION_PDF_DATE') . ' ' . date("d-m-Y", strtotime($dummy['startdate'])) . ' || ' . TicketLanguage::_('COM_TICKETSTATION_PDF_START') . ' ' . TicketLanguage::sprintf('COM_TICKETSTATION_PDF_TIME', date("H:i", strtotime($dummy['startdate']))),

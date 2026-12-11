@@ -38,6 +38,7 @@ class TicketLayoutFields
     const FIELDS = [
         'eventname'        => ['label' => 'COM_TICKETSTATION_EVENTNAME', 'bold' => true, 'kind' => 'text'],
         'ticketname'       => ['label' => 'COM_TICKETSTATION_TICKETNAME', 'bold' => true, 'kind' => 'text'],
+        'category'         => ['label' => 'COM_TICKETSTATION_LAYOUT_CATEGORY', 'bold' => true, 'kind' => 'text', 'condition' => 'COM_TICKETSTATION_TLE_ONLY_CATEGORIES'],
         'freetext_1'       => ['label' => 'COM_TICKETSTATION_FREETEXT_1', 'bold' => true, 'kind' => 'text'],
         'ticketdate'       => ['label' => 'COM_TICKETSTATION_TICKETDATE', 'bold' => true, 'kind' => 'text'],
         'doors_open'       => ['label' => 'COM_TICKETSTATION_DOORS_OPEN', 'bold' => true, 'kind' => 'text', 'condition' => 'COM_TICKETSTATION_TLE_ONLY_DOORS_OPEN'],

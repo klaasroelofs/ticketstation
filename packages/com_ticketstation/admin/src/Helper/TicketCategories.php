@@ -380,6 +380,91 @@ class TicketCategories
     }
 
     /**
+     * 2.45.0-rc10: the layout field "Ticket name" prints the name of the ticket and the new field
+     * "Category" the name of the category. Before, a category printed its own name at the ticket
+     * name position. Moves that position, once, to the category field for every ticket with
+     * categories and every category, so their tickets print as before.
+     *
+     * @param   bool  $fresh  a new install: there is nothing to convert
+     */
+    public static function moveCategoryNames(bool $fresh = false): void
+    {
+        $params = self::params();
+
+        if ((int) $params->get('categories_names_moved', 0) === 1)
+        {
+            return;
+        }
+
+        if (!$fresh)
+        {
+            $db    = Factory::getContainer()->get('DatabaseDriver');
+            $table = $db->quoteName('#__ticketstation_tickets');
+
+            $db->setQuery('UPDATE ' . $table
+                . ' SET category_fontcolor = ticketname_fontcolor, category_fontsize = ticketname_fontsize,'
+                . ' category_position = ticketname_position, ticketname_position = ' . $db->quote('')
+                . ' WHERE category_position = ' . $db->quote('')
+                . ' AND ticketname_position LIKE ' . $db->quote('%-%')
+                . ' AND (parent > 0 OR ticketid IN (SELECT p FROM (SELECT DISTINCT parent AS p FROM ' . $table . ' WHERE parent > 0) AS x))')
+                ->execute();
+        }
+
+        $params->set('categories_names_moved', 1);
+        self::saveParams($params);
+    }
+
+    /**
+     * Whether a ticket is a category or has categories: then its tickets carry a category name.
+     */
+    public static function hasCategories(int $ticketId): bool
+    {
+        if ($ticketId <= 0)
+        {
+            return false;
+        }
+
+        if (self::categoryOf($ticketId) > 0)
+        {
+            return true;
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select('1')
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('parent') . ' = ' . $ticketId), 0, 1);
+
+        return (bool) $db->loadResult();
+    }
+
+    /**
+     * The names a ticket prints (layout fields "Ticket name" and "Category"): for a category the
+     * name of its ticket and its own name, for any other ticket its own name and none.
+     *
+     * @return  array{0: string, 1: string}
+     */
+    public static function printNames(int $ticketId): array
+    {
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $db->setQuery($db->getQuery(true)
+            ->select(['t.ticketname', 'p.ticketname AS parentname'])
+            ->from($db->quoteName('#__ticketstation_tickets', 't'))
+            ->join('LEFT', $db->quoteName('#__ticketstation_tickets', 'p') . ' ON p.ticketid = t.parent AND t.parent > 0')
+            ->where('t.ticketid = ' . $ticketId));
+        $row = $db->loadObject();
+
+        if (!$row)
+        {
+            return ['', ''];
+        }
+
+        return $row->parentname !== null ? [(string) $row->parentname, (string) $row->ticketname] : [(string) $row->ticketname, ''];
+    }
+
+    /**
      * The categories of a parent ticket as rows of the table on its tab (the subform
      * "categories" of forms/ticket.xml). Verkoop tot (sale_stop) is only filled in for a category
      * with a sales stop of its own.

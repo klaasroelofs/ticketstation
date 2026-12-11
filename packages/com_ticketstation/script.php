@@ -254,6 +254,7 @@ class com_ticketstationInstallerScript extends InstallerScript
 
             $class::convert($fresh);
             $class::convertDesigns($fresh);
+            $class::moveCategoryNames($fresh);
         }
         catch (\Throwable $e)
         {

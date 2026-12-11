@@ -336,7 +336,7 @@ class TicketController extends FormController
 
         if (DefaultTicketLayout::applies($ticketid)) {
             DefaultTicketLayout::drawBackground($pdf);
-            $defaults = DefaultTicketLayout::defaultFields($pdf, TicketTextAlign::of($data['ticket_textalign'] ?? null));
+            $defaults = DefaultTicketLayout::defaultFields($pdf, TicketTextAlign::of($data['ticket_textalign'] ?? null), TicketCategories::hasCategories((int) $ticketid));
         } else {
             TicketDesign::draw($pdf, $ticketid);
         }
@@ -345,7 +345,7 @@ class TicketController extends FormController
         $width  = round($pdf->GetPageWidth(), 2);
         $height = round($pdf->GetPageHeight(), 2);
 
-        $texts = (new TicketPreviewCreator())->sampleTexts($data);
+        $texts = (new TicketPreviewCreator())->sampleTexts($data, (int) $ticketid);
 
         $response = [
             'background'  => base64_encode($pdf->Output('S')),

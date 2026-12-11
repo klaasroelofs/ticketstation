@@ -36,7 +36,7 @@ class DefaultTicketLayout
      * of these filled in gets the default set from defaultFields().
      */
     const POSITION_FIELDS = [
-        'eventname', 'ticketname', 'freetext_1', 'ticketdate', 'doors_open', 'venue', 'ticketprice', 'orderdate',
+        'eventname', 'ticketname', 'category', 'freetext_1', 'ticketdate', 'doors_open', 'venue', 'ticketprice', 'orderdate',
         'client', 'orderticketindex', 'ordernumber', 'seatnumber', 'orderreference', 'qrcode',
     ];
 
@@ -183,7 +183,7 @@ class DefaultTicketLayout
      * The default field set matching drawBackground(), as the same column => value pairs a
      * ticket row holds, so both creators can simply merge it over the ticket's own values.
      */
-    public static function defaultFields($pdf, string $align = 'L')
+    public static function defaultFields($pdf, string $align = 'L', bool $categories = false)
     {
         $w = $pdf->GetPageWidth();
         $h = $pdf->GetPageHeight();
@@ -222,6 +222,14 @@ class DefaultTicketLayout
             'ticketprice'    => [10, self::NAVY],
             'orderreference' => [10, self::GREY],
         ];
+
+        ## A ticket with categories prints the category on the line of the ticket name: the event
+        ## name and the date already tell the performances apart
+        if ($categories) {
+            $fields = ['category' => $fields['ticketname']] + $fields;
+            $y['category'] = $y['ticketname'];
+            unset($fields['ticketname']);
+        }
 
         $values = [];
 

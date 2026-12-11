@@ -622,10 +622,12 @@
     }
 
     function renderStatus() {
-        var free = 0, blocked = 0, sold = 0, used = {};
+        var free = 0, blocked = 0, sold = 0, scanned = 0, used = {};
 
         S.seats.forEach(function (seat) {
-            if (seat.locked) {
+            if (seat.locked && seat.scanned) {
+                scanned++;
+            } else if (seat.locked) {
                 sold++;
             } else if (seat.blocked) {
                 blocked++;
@@ -646,6 +648,7 @@
 
         legend += '<span class="ts-se-legend"><i style="background:#888888"></i>' + esc(T('BLOCKED')) + ' <small>' + blocked + '</small></span>';
         legend += '<span class="ts-se-legend"><i style="background:#e03131"></i>' + esc(T('SOLD')) + ' <small>' + sold + '</small></span>';
+        legend += '<span class="ts-se-legend"><i style="background:#198d02"></i>' + esc(T('SCANNED')) + ' <small>' + scanned + '</small></span>';
 
         els.status.innerHTML =
             '<span><strong>' + esc(T('STATUS_SEATS', S.seats.length)) + '</strong> · ' + esc(T('STATUS_FREE', free)) + '</span>' +
