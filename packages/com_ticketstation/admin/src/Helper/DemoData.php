@@ -334,6 +334,7 @@ class DemoData
             'eventcode'        => 'DEMO-' . $example['code'],
             'eventdescription' => self::text($key . '_DESC'),
             'published'        => 1,
+            'state'            => 1,
             'presale_display'  => 1,
             'waitinglist'      => !empty($example['waitinglist']) ? WaitingList::EVENT_ON : WaitingList::EVENT_DEFAULT,
         ]);
@@ -360,8 +361,9 @@ class DemoData
             'counter_choice'         => $categories && empty($example['shared']) ? 1 : 0,
             'show_seatplans'         => empty($example['chart']) ? 0 : 1,
             'scans_on'               => 1,
-            // In presale: on sale automatically later, shown as coming soon until then
+            // In presale: published, but pending (on sale automatically later), shown as coming soon until then
             'published'              => $presale > 0 ? 0 : 1,
+            'state'                  => 1,
             'use_auto_publish'       => $presale > 0 ? 1 : 0,
             'publish_date_time'      => $presale > 0 ? Date::localNow('Y-m-d', '+' . $presale . ' days') . ' 10:00:00' : Date::localNow(),
             'presale_display'        => $presale > 0 ? 1 : 0,

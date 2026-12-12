@@ -59,8 +59,9 @@ class EventCopy
 
             $event->eventname = trim((string) $event->eventname . ' ' . Text::_('COM_TICKETSTATION_COPIED'));
             $event->published = 0;
-            // The old publish date has passed: left on, the automatic publishing (Ticketstarter) would
-            // publish the copy again at once. Set new dates and switch it on again.
+            $event->state     = 0;
+            // The old dates have passed: published with them, the copy would go on sale at once (or
+            // be expired). Set new dates and switch it on again.
             $event->automatic_change_state = 0;
             unset($event->eventid, $event->created, $event->modified);
             $db->insertObject('#__ticketstation_events', $event, 'eventid');
@@ -118,6 +119,7 @@ class EventCopy
             $ticket->eventid   = $newEvent;
             $ticket->parent    = (int) $ticket->parent > 0 ? ($map[(int) $ticket->parent] ?? 0) : 0;
             $ticket->published = 0;
+            $ticket->state     = 0;
             // Same for the tickets: see the event above.
             $ticket->use_auto_publish = 0;
             unset($ticket->ticketid, $ticket->created, $ticket->modified);

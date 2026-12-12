@@ -19,10 +19,14 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
+
+// The publish dates count only while the automatic tasks run (pending and expired icons).
+$datesCount = Ticketstarter::datesCount();
 
 // Rows that belong to the example data get a badge.
 $demo = array_flip(DemoData::ids(DemoData::TICKET));
@@ -117,7 +121,11 @@ $availabilityBadge = function (object $availability) {
                             $options = [
                                 'id' => 'state-' . $row->ticketid
                             ];
-                            echo (new PublishedButton)->render((int) $row->published, $i, $options);
+                            // The admin's choice, as in Joomla's article list: published, but pending
+                            // before the publish date and published, but expired after the sales stop or end.
+                            echo (new PublishedButton)->render((int) $row->state, $i, $options,
+                                $datesCount && (int) $row->use_auto_publish === 1 ? Date::toUtc($row->publish_date_time) : null,
+                                $datesCount ? Date::toUtc(Ticketstarter::ticketEnd($row)) : null);
                             ?>
                         </td>
                         <td>

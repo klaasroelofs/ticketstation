@@ -18,6 +18,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Refund;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 use Ticketstation\Component\Ticketstation\Administrator\Model\Mixin\ListState;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Utilities\ArrayHelper;
@@ -75,9 +76,10 @@ class EventsModel extends ListModel
                 ->bind(':code', $like);
         }
 
+        // Filtered on the admin's choice, as the list shows it (published, but pending included)
         if ($state === '0' || $state === '1')
         {
-            $query->where($db->quoteName('published') . ' = ' . (int) $state);
+            $query->where($db->quoteName('state') . ' = ' . (int) $state);
         }
 
         // Event dates are stored in site-local time; an event of today still counts as upcoming.
@@ -258,8 +260,10 @@ class EventsModel extends ListModel
 
             $query = $db->getQuery(true);
 
+            // The admin's choice; whether the event is on sale now follows from it and the dates
+            // (published, but pending until its publish date).
             $fields = array(
-                $db->quoteName('published') . ' = ' . $db->quote((int) $publish)
+                $db->quoteName('state') . ' = ' . $db->quote((int) $publish)
             );
 
             $conditions = array(
@@ -276,6 +280,8 @@ class EventsModel extends ListModel
                 return false;
             }
 
+            // On or off sale by the new state and the dates
+            Ticketstarter::syncEvents($cid);
         }
 
         return true;

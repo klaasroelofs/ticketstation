@@ -22,6 +22,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketcleaner;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TestData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 
 /**
  * Ticketstation Tickets Model
@@ -90,9 +91,10 @@ class TicketsModel extends ListModel
 
         // The filters and search select the top-level tickets; the child tickets of the ones
         // shown are listed under them as they are.
+        // Filtered on the admin's choice, as the list shows it (published, but pending included)
         if ($parent && ($filter_state === '0' || $filter_state === '1'))
         {
-            $query->where($db->quoteName('a.published') . ' = ' . (int) $filter_state);
+            $query->where($db->quoteName('a.state') . ' = ' . (int) $filter_state);
         }
         else
         {
@@ -233,8 +235,10 @@ class TicketsModel extends ListModel
 
             $query = $db->getQuery(true);
 
+            ## The admin's choice; whether the ticket is on sale now follows from it and the dates
+            ## (published, but pending until its publish date).
             $fields = array(
-                $db->quoteName('published') . ' = '.(int) $publish
+                $db->quoteName('state') . ' = '.(int) $publish
             );
 
             $conditions = array(
@@ -252,7 +256,8 @@ class TicketsModel extends ListModel
                 return false;
             }
 
-            ## Their categories go along.
+            ## On or off sale by the new state and the dates; their categories go along.
+            Ticketstarter::syncTickets($cid);
             TicketCategories::mirrorFor($cid);
         }
         return true;

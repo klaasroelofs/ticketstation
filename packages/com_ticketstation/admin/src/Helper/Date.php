@@ -74,6 +74,27 @@ class Date
     }
 
     /**
+     * A ticket or event date (stored in site-local time) as 'Y-m-d H:i:s' in UTC, for Joomla code
+     * that expects UTC (e.g. the publish up and down of PublishedButton); null for an empty date.
+     */
+    public static function toUtc($localDate): ?string
+    {
+        if (!self::isDate($localDate)) {
+            return null;
+        }
+
+        $offset = Factory::getApplication()->get('offset') ?: 'UTC';
+
+        try {
+            $date = new \DateTime((string) $localDate, new \DateTimeZone($offset));
+        } catch (\Exception $e) {
+            return null;
+        }
+
+        return $date->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
+    /**
      * A ticket or event date (stored in site-local time) written out in the active site
      * language, e.g. "zaterdag 3 oktober 2026" / "Saturday 3 October 2026", optionally
      * followed by the time ("zaterdag 3 oktober 2026, 20:00 uur").

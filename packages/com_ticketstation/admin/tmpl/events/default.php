@@ -16,9 +16,13 @@ use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\ListControls;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
+
+// The publish dates count only while the automatic tasks run (pending and expired icons).
+$datesCount = Ticketstarter::datesCount();
 
 // Rows that belong to the example data get a badge.
 $demo = array_flip(DemoData::ids(DemoData::EVENT));
@@ -139,7 +143,12 @@ for ($i = 0; $i < count($this->unfinished); $i++)
                                 $options = [
                                     'id' => 'state-' . $row->eventid
                                 ];
-                                echo (new PublishedButton)->render((int) $row->published, $i, $options);
+                                // The admin's choice, as in Joomla's article list: published, but pending
+                                // before the publish date and published, but expired after the unpublish date.
+                                $byDates = $datesCount && (int) $row->automatic_change_state === 1;
+                                echo (new PublishedButton)->render((int) $row->state, $i, $options,
+                                    $byDates ? Date::toUtc($row->startdate) : null,
+                                    $byDates ? Date::toUtc($row->closingdate) : null);
                                 ?>
                             </td>
                             <td>

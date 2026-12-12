@@ -103,11 +103,9 @@ BootableExtensionInterface, RouterServiceInterface
                 $ticketcleaner = new Ticketcleaner;
                 $ticketcleaner->cleanup();
 
-                $ticketstarter = new Ticketstarter;
-                $ticketstarter->publishTickets();
-                $ticketstarter->unpublishTickets();
-                $ticketstarter->publishEvent();
-                $ticketstarter->unpublishEvent();
+                // Events and tickets on or off sale by their state and dates
+                Ticketstarter::syncEvents(null, true);
+                Ticketstarter::syncTickets(null, true);
             }
 
             $ordercode = $session->get('ordercode');

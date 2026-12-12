@@ -20,6 +20,7 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Config;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticket;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketDesign;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\WaitingList;
 
@@ -237,6 +238,9 @@ class TicketModel extends AdminModel
                 }
             }
         }
+
+        // On or off sale at once by its (new) dates
+        Ticketstarter::syncTickets([(int) $this->ticketid]);
 
         // A parent passes its sale state on to its categories, a category takes it from its parent
         TicketCategories::mirror((int) $this->ticketid);

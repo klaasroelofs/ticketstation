@@ -185,7 +185,9 @@ class UpcomingModel extends BaseDatabaseModel {
                 'eventname', 'eventid', 'startdate', 'eventdate', 'published', 'presale_display',
             ])
             ->from($db->quoteName('#__ticketstation_events'))
+            // Published, but pending: one the admin unpublished is not announced.
             ->where($db->quoteName('published') . " = 0")
+            ->where($db->quoteName('state') . " = 1")
             ->where($db->quoteName('automatic_change_state') . " = 1")
             ->where($db->quoteName('presale_display') . ' > 0')
             ->where($db->quoteName('startdate') . ' > '. $db->quote($now))
@@ -201,7 +203,7 @@ class UpcomingModel extends BaseDatabaseModel {
     }
 
     /**
-     * Tickets that are announced on the list although they are not on sale yet: unpublished parent
+     * Tickets that are announced on the list although they are not on sale yet: published, but pending parent
      * tickets of a published event with automatic publishing and an announcement switched on, whose
      * publish date falls within a month and whose end has not passed. Variants (child tickets)
      * are not announced; they are choices within a ticket.
@@ -225,7 +227,9 @@ class UpcomingModel extends BaseDatabaseModel {
             ->from($db->quoteName('#__ticketstation_tickets', 't'))
             ->join('INNER', $db->quoteName('#__ticketstation_events', 'e') . ' ON ' . $db->quoteName('t.eventid') . ' = ' . $db->quoteName('e.eventid'))
             ->where($db->quoteName('t.parent') . ' = 0')
+            // Published, but pending: one the admin unpublished is not announced.
             ->where($db->quoteName('t.published') . ' = 0')
+            ->where($db->quoteName('t.state') . ' = 1')
             ->where($db->quoteName('e.published') . ' = 1')
             ->where($db->quoteName('t.use_auto_publish') . ' = 1')
             ->where($db->quoteName('t.presale_display') . ' > 0')

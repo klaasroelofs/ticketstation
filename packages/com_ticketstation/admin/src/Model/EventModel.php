@@ -18,6 +18,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\AdminModel;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
+use Ticketstation\Component\Ticketstation\Administrator\Helper\Ticketstarter;
 
 
 /**
@@ -122,6 +123,9 @@ class EventModel extends AdminModel
         {
             $this->eventid = $this->_db->insertid();
         }
+
+        // On or off sale at once by its (new) dates
+        Ticketstarter::syncEvents([(int) $this->eventid]);
 
         // Store files on server
         $files = $jinput->files->get('jform');
@@ -238,6 +242,14 @@ class EventModel extends AdminModel
 
         // A category's own sales stop moved along above; the rest it takes from its parent
         TicketCategories::mirrorEvent($eventid);
+
+        // On or off sale at once by the moved dates
+        $db->setQuery($db->getQuery(true)
+            ->select($db->quoteName('ticketid'))
+            ->from($db->quoteName('#__ticketstation_tickets'))
+            ->where($db->quoteName('eventid') . ' = ' . $eventid)
+            ->where($db->quoteName('parent') . ' = 0'));
+        Ticketstarter::syncTickets(array_map('intval', $db->loadColumn()));
 
         return $shifted;
     }
