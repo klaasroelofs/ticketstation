@@ -8,13 +8,13 @@
  */
 
 use \Joomla\CMS\HTML\HTMLHelper;
-use Joomla\CMS\Button\PublishedButton;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Availability;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
+use Ticketstation\Component\Ticketstation\Administrator\Button\SaleStateButton;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Date;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\DemoData;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketCategories;
@@ -27,6 +27,7 @@ defined('_JEXEC') or die('Restricted Access');
 
 // The publish dates count only while the automatic tasks run (pending and expired icons).
 $datesCount = Ticketstarter::datesCount();
+$stateFormat = $this->config->dateformat . ' ' . $this->config->time_format;
 
 // Rows that belong to the example data get a badge.
 $demo = array_flip(DemoData::ids(DemoData::TICKET));
@@ -123,9 +124,9 @@ $availabilityBadge = function (object $availability) {
                             ];
                             // The admin's choice, as in Joomla's article list: published, but pending
                             // before the publish date and published, but expired after the sales stop or end.
-                            echo (new PublishedButton)->render((int) $row->state, $i, $options,
-                                $datesCount && (int) $row->use_auto_publish === 1 ? Date::toUtc($row->publish_date_time) : null,
-                                $datesCount ? Date::toUtc(Ticketstarter::ticketEnd($row)) : null);
+                            echo (new SaleStateButton)->renderSale((int) $row->state, $i, $options,
+                                $datesCount && (int) $row->use_auto_publish === 1 ? $row->publish_date_time : null,
+                                $datesCount ? Ticketstarter::ticketEnd($row) : null, $stateFormat);
                             ?>
                         </td>
                         <td>
