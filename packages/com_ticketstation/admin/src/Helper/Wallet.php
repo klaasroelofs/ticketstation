@@ -357,15 +357,13 @@ class Wallet
             }
         }
 
-        $hint = htmlspecialchars($text($email ? 'COM_TICKETSTATION_WALLET_EMAIL_HINT' : 'COM_TICKETSTATION_WALLET_PAGE_HINT'), ENT_QUOTES, 'UTF-8');
-
         if ($email)
         {
-            return '<div style="margin:16px 0;">'
-                . '<p style="margin:0 0 8px 0;">' . $hint . '</p>'
-                . '<div>' . implode('', $links) . '</div>'
-                . '</div>';
+            // Only the buttons: any text around them is up to the mail template
+            return '<div style="margin:16px 0;">' . implode('', $links) . '</div>';
         }
+
+        $hint = htmlspecialchars($text('COM_TICKETSTATION_WALLET_PAGE_HINT'), ENT_QUOTES, 'UTF-8');
 
         return '<p>' . $hint . '</p><div class="ts-wallet__buttons">' . implode('', $links) . '</div>';
     }
