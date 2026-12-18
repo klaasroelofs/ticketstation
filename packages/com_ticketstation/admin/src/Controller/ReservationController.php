@@ -626,7 +626,7 @@ class ReservationController extends BaseController
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_RESERVATION_COUPON_NO_DISCOUNT'), 'error');
         }
-        elseif ((new Coupon)->check($code))
+        elseif ((new Coupon)->check($code, true))
         {
             $totals = OrderTotals::get($ordercode);
 

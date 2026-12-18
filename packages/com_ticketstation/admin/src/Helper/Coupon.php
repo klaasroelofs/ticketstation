@@ -41,11 +41,13 @@ class Coupon
     /**
      * Applies a coupon code to the order in the visitor's session.
      *
-     * @param   string  $code  The code as the customer typed it.
+     * @param   string  $code   The code as the customer typed it.
+     * @param   bool    $staff  For staff (New booking): a code that was already used names the
+     *                          orders it was used in, linked to the Box Office. Never for customers.
      *
      * @return  bool
      */
-    public function check($code)
+    public function check($code, bool $staff = false)
     {
         $app       = Factory::getApplication();
         $ordercode = (int) $app->getSession()->get('ordercode');
@@ -137,7 +139,7 @@ class Coupon
             // A unique code: how often this code itself may be used (0 = no limit).
             if ((int) $coupon->unique_codes === 1 && (int) $coupon->code_limit > 0 && self::usage($code) >= (int) $coupon->code_limit)
             {
-                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_CODE_USED'), 'error');
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_CODE_USED') . ($staff ? self::usedInOrders(self::ordersUsing([$code])) : ''), 'error');
 
                 return false;
             }
@@ -145,7 +147,7 @@ class Coupon
             // The limit of the coupon as a whole, over all its codes.
             if ($coupon->coupon_limit > 0 && self::couponUsage((int) $coupon->coupon_id) >= $coupon->coupon_limit)
             {
-                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_WAS_LIMITED'), 'error');
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_WAS_LIMITED') . ($staff ? self::usedInOrders(self::ordersUsing(self::codesOf($coupon))) : ''), 'error');
 
                 return false;
             }
@@ -161,7 +163,7 @@ class Coupon
 
             if ($type !== (int) $coupon->coupon_type)
             {
-                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_DISCOUNT_USED'), 'warning');
+                $app->enqueueMessage(Text::_('COM_TICKETSTATION_COUPON_DISCOUNT_USED') . ($staff ? self::usedInOrders(self::ordersUsing([$code], true, $ordercode)) : ''), 'warning');
             }
         }
         finally
@@ -204,6 +206,92 @@ class Coupon
             . ' AND EXISTS (SELECT 1 FROM #__ticketstation_orders AS dor WHERE dor.ordercode = dot.ordercode AND ' . TestData::condition('dor.test') . ')');
 
         return (int) $db->loadResult() > 0;
+    }
+
+    /**
+     * The orders (ordercodes, newest first) that carry one of these codes, counted like usage():
+     * orders that still have rows, in the mode the shop is in.
+     *
+     * @param   string[]  $codes         The codes
+     * @param   bool      $withDiscount  Only orders that got the discount (see discountUsed())
+     * @param   int       $except        An ordercode to leave out, e.g. the order being made
+     *
+     * @return  int[]
+     */
+    public static function ordersUsing(array $codes, bool $withDiscount = false, int $except = 0): array
+    {
+        $codes = array_values(array_filter(array_map('strval', $codes), static fn ($code) => $code !== ''));
+
+        if (!$codes)
+        {
+            return [];
+        }
+
+        $db    = Factory::getContainer()->get('DatabaseDriver');
+        $query = $db->getQuery(true)
+            ->select('DISTINCT ' . $db->quoteName('ot.ordercode'))
+            ->from($db->quoteName('#__ticketstation_ordertotals', 'ot'))
+            ->whereIn($db->quoteName('ot.coupon'), $codes, \Joomla\Database\ParameterType::STRING)
+            ->where('EXISTS (SELECT 1 FROM #__ticketstation_orders AS ouo WHERE ouo.ordercode = ot.ordercode AND ' . TestData::condition('ouo.test') . ')')
+            ->order($db->quoteName('ot.ordercode') . ' DESC');
+
+        if ($withDiscount)
+        {
+            $query->where($db->quoteName('ot.discount_type') . ' <> ' . EarlyAccess::TYPE_NONE)
+                ->where($db->quoteName('ot.discount_amount') . ' > 0');
+        }
+
+        if ($except > 0)
+        {
+            $query->where($db->quoteName('ot.ordercode') . ' <> ' . $except);
+        }
+
+        return array_map('intval', $db->setQuery($query)->loadColumn());
+    }
+
+    /**
+     * The codes of a coupon: its own code, or the unique codes made for it.
+     *
+     * @return  string[]
+     */
+    public static function codesOf(object $coupon): array
+    {
+        if ((int) ($coupon->unique_codes ?? 0) !== 1)
+        {
+            return [(string) $coupon->coupon_code];
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+        $db->setQuery('SELECT code FROM #__ticketstation_coupon_codes WHERE coupon_id = ' . (int) $coupon->coupon_id);
+
+        return $db->loadColumn();
+    }
+
+    /**
+     * For staff: " Used in order 1234." with each order linked to its Box Office page in a new
+     * tab; the five newest, with the number of others after them. Empty for no orders.
+     *
+     * @param   int[]  $ordercodes  Newest first, see ordersUsing()
+     */
+    public static function usedInOrders(array $ordercodes): string
+    {
+        if (!$ordercodes)
+        {
+            return '';
+        }
+
+        $links = array_map(
+            static fn (int $ordercode) => '<a href="index.php?option=com_ticketstation&amp;controller=boxoffice&amp;task=edit&amp;cid=' . $ordercode . '" target="blank">' . $ordercode . '</a>',
+            array_slice($ordercodes, 0, 5)
+        );
+        $list = implode(', ', $links);
+
+        if (count($ordercodes) > 5)
+        {
+            $list = Text::sprintf('COM_TICKETSTATION_COUPON_USED_IN_MORE', $list, count($ordercodes) - 5);
+        }
+
+        return ' ' . Text::plural('COM_TICKETSTATION_COUPON_USED_IN_ORDERS', count($ordercodes), $list);
     }
 
     /**

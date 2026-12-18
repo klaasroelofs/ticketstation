@@ -32,6 +32,9 @@ $wa->registerAndUseStyle('ticketstation', Uri::base() . 'components\com_ticketst
     <div class="row">
         <div class="col-md-12">
             <div id="j-main-container" class="j-main-container">
+                <?php if (empty((new \Ticketstation\Component\Ticketstation\Administrator\Helper\Config)->get()->use_coupons)) { ?>
+                    <div class="alert alert-warning"><?= Text::sprintf('COM_TICKETSTATION_COUPONS_SYSTEM_OFF', Route::_('index.php?option=com_ticketstation&view=configuration')); ?></div>
+                <?php } ?>
                 <?php $filtersOn = ListControls::anyOn([$this->filters['state'], $this->filters['validity'], $this->filters['kind']]); ?>
                 <?= ListControls::bar([
                     'search'            => $this->filters['search'],

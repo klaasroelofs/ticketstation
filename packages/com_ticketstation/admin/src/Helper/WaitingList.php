@@ -28,7 +28,7 @@ class WaitingList
 
     /**
      * Whether the waiting list is on for an event: its own setting, or the Configuration
-     * (Waiting list active) when the event follows the default.
+     * (Waiting list) when the event follows the default.
      */
     public static function enabled(int $eventid): bool
     {

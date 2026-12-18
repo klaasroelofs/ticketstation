@@ -63,10 +63,12 @@ class HtmlView extends BaseHtmlView {
 
         // A Yes/No setting is a Joomla switcher, like the on/off settings in Joomla's own configuration.
         // This screen binds its fields by hand, so every switcher is rendered by a one-field Form of its own.
-        $switch = function (string $name, $value): string {
+        // Yes/No by default; On/Off for a setting that switches a whole feature on or off.
+        $switch = function (string $name, $value, bool $onOff = false): string {
+            [$no, $yes] = $onOff ? ['COM_TICKETSTATION_OFF', 'COM_TICKETSTATION_ON'] : ['COM_TICKETSTATION_NO', 'COM_TICKETSTATION_YES'];
             $form = new Form('com_ticketstation.configuration.' . $name);
             $form->load('<form><field name="' . $name . '" type="radio" layout="joomla.form.field.radio.switcher" default="0">'
-                . '<option value="0">COM_TICKETSTATION_NO</option><option value="1">COM_TICKETSTATION_YES</option>'
+                . '<option value="0">' . $no . '</option><option value="1">' . $yes . '</option>'
                 . '</field></form>');
             $form->bind([$name => (int) $value]);
 
@@ -144,7 +146,7 @@ class HtmlView extends BaseHtmlView {
 
         $lists['pro_installed'] = $switch('pro_installed', $config->pro_installed);
 
-        $lists['use_coupons'] = $switch('use_coupons', $config->use_coupons);
+        $lists['use_coupons'] = $switch('use_coupons', $config->use_coupons, true);
 
         $lists['show_remark_field'] = $switch('show_remark_field', $config->show_remark_field);
 
@@ -153,7 +155,7 @@ class HtmlView extends BaseHtmlView {
             ['value' => '1', 'text' => Text::_('COM_TICKETSTATION_CHECKOUT_LAYOUT_COMBINED')],
         ], 'checkout_layout', ' class="form-select" ', 'value', 'text', (string) ($config->checkout_layout ?? 0));
 
-        $lists['show_waitinglist'] =$switch('show_waitinglist', $config->show_waitinglist);
+        $lists['show_waitinglist'] = $switch('show_waitinglist', $config->show_waitinglist, true);
 
         $lists['show_phone'] = $switch('show_phone', $config->show_phone);
 

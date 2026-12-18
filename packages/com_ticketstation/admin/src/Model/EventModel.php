@@ -124,6 +124,23 @@ class EventModel extends AdminModel
             $this->eventid = $this->_db->insertid();
         }
 
+        // Table::store() skips null values, so a publish or unpublish date that was emptied in the
+        // form would keep its old value. Write those NULLs explicitly.
+        $cleared = array_filter(['startdate', 'closingdate'], static fn ($field) => array_key_exists($field, $data) && $data[$field] === null);
+
+        if ($cleared && (int) $this->eventid > 0) {
+            $db    = $this->getDatabase();
+            $query = $db->getQuery(true)
+                ->update($db->quoteName('#__ticketstation_events'))
+                ->where($db->quoteName('eventid') . ' = ' . (int) $this->eventid);
+
+            foreach ($cleared as $field) {
+                $query->set($db->quoteName($field) . ' = NULL');
+            }
+
+            $db->setQuery($query)->execute();
+        }
+
         // On or off sale at once by its (new) dates
         Ticketstarter::syncEvents([(int) $this->eventid]);
 
