@@ -110,6 +110,15 @@ BootableExtensionInterface, RouterServiceInterface
 
             $ordercode = $session->get('ordercode');
 
+            // A finished order is never a cart. The cart is emptied when the customer comes back
+            // from the payment provider, but a customer who paid on another device (a bank app on
+            // the phone) or closed the tab never comes back in this browser: tickets added then
+            // would land on the paid order and be paid for separately on the same order number.
+            if ($ordercode != '' && $this->isFinishedOrder((string) $ordercode))
+            {
+                $ordercode = '';
+            }
+
             if ($ordercode == '')
             {
                 $ordercode = (new Ordercode)->getTemporaryOrdercode();
@@ -120,6 +129,34 @@ BootableExtensionInterface, RouterServiceInterface
         {
             Log::add('Ticketstation startup housekeeping failed: ' . $e->getMessage(), Log::WARNING, 'com_ticketstation');
         }
+    }
+
+    /**
+     * Whether the session's ordercode is an order of the website that has been completed: it has
+     * its final ordercode and has rows, none of them open (unpaid or pending). A temporary
+     * ordercode is still a cart and is never looked up. In the backend the New booking flow keeps
+     * its own ordercode, so only the website is checked.
+     */
+    private function isFinishedOrder(string $ordercode): bool
+    {
+        if (!Factory::getApplication()->isClient('site') || Ordercode::isTemporaryOrdercode($ordercode))
+        {
+            return false;
+        }
+
+        $db = Factory::getContainer()->get('DatabaseDriver');
+
+        $query = $db->getQuery(true)
+            ->select([
+                'COUNT(*) AS items',
+                'SUM(CASE WHEN ' . $db->quoteName('paid') . ' IN (0, 3) THEN 1 ELSE 0 END) AS open',
+            ])
+            ->from($db->quoteName('#__ticketstation_orders'))
+            ->where($db->quoteName('ordercode') . ' = ' . $db->quote($ordercode));
+
+        $row = $db->setQuery($query)->loadObject();
+
+        return $row && (int) $row->items > 0 && (int) $row->open === 0;
     }
 
     public function getContainer(): Container

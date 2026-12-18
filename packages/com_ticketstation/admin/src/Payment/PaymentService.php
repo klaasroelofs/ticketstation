@@ -293,8 +293,10 @@ final class PaymentService
                         PaymentLog::add('Tickets sent');
                     }
 
-                    ## Clearing the session:
-                    $newPayment->clearSession();
+                    ## The customer's cart isn't emptied here: a webhook runs in the provider's
+                    ## session, not the customer's. That happens when the customer comes back
+                    ## (PaymentController::return()), or else on their next visit, when the
+                    ## component no longer takes a finished order for a cart.
                 } else {
                     ## set temporary payment to 2 (wrong amount)
                     $newPayment->updateTempTransaction($return_token, '2');
