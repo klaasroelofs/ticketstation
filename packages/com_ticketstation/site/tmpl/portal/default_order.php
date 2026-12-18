@@ -90,6 +90,7 @@ $partly = !$order->refunded && $order->valid < $order->items;
 
     <?php if ($order->wallet !== '') { ?>
         <div class="ts-wallet ts-portal__wallet">
+            <p><?php echo Text::_('COM_TICKETSTATION_WALLET_PAGE_HINT'); ?></p>
             <?php echo $order->wallet; ?>
         </div>
     <?php } ?>

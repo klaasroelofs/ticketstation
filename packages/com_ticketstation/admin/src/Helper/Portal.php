@@ -264,8 +264,9 @@ class Portal
         $label = htmlspecialchars(TicketLanguage::_('COM_TICKETSTATION_PORTAL_EMAIL_LINK'), ENT_QUOTES, 'UTF-8');
         $href  = htmlspecialchars(self::orderLink($ordercode), ENT_QUOTES, 'UTF-8');
 
-        return '<div style="margin:16px 0;"><p style="margin:0 0 8px 0;">' . $hint . '</p>'
-            . '<p style="margin:0;"><a href="' . $href . '">' . $label . '</a></p></div>';
+        // One paragraph with a line break, so the link sits directly below the hint
+        return '<p style="margin:16px 0;">' . $hint . '<br>'
+            . '<a href="' . $href . '">' . $label . '</a></p>';
     }
 
     // ------------------------------------------------------------------ the visitor

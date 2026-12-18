@@ -357,15 +357,13 @@ class Wallet
             }
         }
 
+        // Only the buttons: any text around them is up to the mail template or the page
         if ($email)
         {
-            // Only the buttons: any text around them is up to the mail template
             return '<div style="margin:16px 0;">' . implode('', $links) . '</div>';
         }
 
-        $hint = htmlspecialchars($text('COM_TICKETSTATION_WALLET_PAGE_HINT'), ENT_QUOTES, 'UTF-8');
-
-        return '<p>' . $hint . '</p><div class="ts-wallet__buttons">' . implode('', $links) . '</div>';
+        return '<div class="ts-wallet__buttons">' . implode('', $links) . '</div>';
     }
 
     /**
