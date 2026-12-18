@@ -24,9 +24,9 @@ $document->addStyleSheet( 'components/com_ticketstation/assets/css/scanner.css' 
 HTMLHelper::_('jquery.framework');
 $document->addScript('components/com_ticketstation/assets/javascripts/showLogout.js');
 
-// After logging out, come back here (which then asks to log in again).
-$itemid = TicketstationFunctions::getSiteItemid();
-$return = base64_encode(Route::_('index.php?option=com_ticketstation&view=ticketscanning' . ($itemid ? '&Itemid=' . $itemid : ''), false));
+// After logging out, come back here (which then asks to log in again). No Itemid: the router
+// picks the scanning page's own menu item.
+$return = base64_encode(Route::_('index.php?option=com_ticketstation&view=ticketscanning', false));
 
 ## Instruction depends on what is assigned: events, tickets or both
 if (count($this->events) > 0 && count($this->tickets) > 0) {
@@ -126,7 +126,7 @@ if (count($this->events) > 0 && count($this->tickets) > 0) {
 
                             <?php $itemid = TicketstationFunctions::getSiteItemid(); ?>
                             <?php $scanlink = Route::_('index.php?option=com_ticketstation&view=ticketscanner&tmpl=component&ticketid='.$ticket->ticketid . ($itemid ? '&Itemid=' . $itemid : '')); ?>
-                            <?php $chartlink = Route::_('index.php?option=com_ticketstation&view=scanchart&id='.$ticket->ticketid . ($itemid ? '&Itemid=' . $itemid : '')); ?>
+                            <?php $chartlink = Route::_('index.php?option=com_ticketstation&view=scanchart&id='.$ticket->ticketid); ?>
 
                             <?php if ($ticket->show_seatplans == 1) { ?>
 

@@ -17,7 +17,6 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Scanner;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 class HtmlView extends BaseHtmlView {
 
@@ -70,8 +69,7 @@ class HtmlView extends BaseHtmlView {
         if (!$allowed || (!$this->event && !$this->ticket))
         {
             $app->enqueueMessage(Text::_('COM_TICKETSTATION_TICKETSCANNING_SCAN_NOT_ASSIGNED'), 'error');
-            $itemid = TicketstationFunctions::getSiteItemid();
-            $app->redirect(Route::_('index.php?option=com_ticketstation&view=ticketscanning' . ($itemid ? '&Itemid=' . $itemid : ''), false));
+            $app->redirect(Route::_('index.php?option=com_ticketstation&view=ticketscanning', false));
         }
 
         $this->scanner = $scanner;

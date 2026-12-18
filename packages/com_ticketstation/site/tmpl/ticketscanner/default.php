@@ -13,7 +13,6 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -40,8 +39,7 @@ if (!empty($this->event)) {
     $target = ['ticketid' => (int) $this->ticket->ticketid];
 }
 
-$itemid   = TicketstationFunctions::getSiteItemid();
-$linkback = Route::_('index.php?option=com_ticketstation&view=ticketscanning' . ($itemid ? '&Itemid=' . $itemid : ''), false);
+$linkback = Route::_('index.php?option=com_ticketstation&view=ticketscanning', false);
 $root     = Uri::root(true);
 $script   = '/components/com_ticketstation/assets/javascripts/ticketscanner.js';
 

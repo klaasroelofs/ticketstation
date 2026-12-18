@@ -12,7 +12,6 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SeatChart;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 // No direct access to this file
 defined('_JEXEC') or die('Restricted Access');
@@ -32,8 +31,8 @@ $chartBackground = SeatChart::background($chartSettings, $chartOwner);
 $chartShapes     = SeatChart::shapes($chartSettings);
 $chartCanvas     = SeatChart::canvas($chartSettings, $this->items, $chartBackground, $chartShapes);
 
-$itemid = TicketstationFunctions::getSiteItemid();
-$linkback = Route::_('index.php?option=com_ticketstation&view=ticketscanning' . ($itemid ? '&Itemid=' . $itemid : ''));
+// No Itemid: the router picks the scanning page's own menu item.
+$linkback = Route::_('index.php?option=com_ticketstation&view=ticketscanning');
 
 ?>
 

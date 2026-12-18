@@ -70,9 +70,6 @@ class Router extends RouterView
         $seatedevent = new RouterViewConfiguration('seatedevent');
         $this->registerView($seatedevent);
 
-        $scanchart = new RouterViewConfiguration('scanchart');
-        $this->registerView($scanchart);
-
         $cart = new RouterViewConfiguration('cart');
         $this->registerView($cart);
 
@@ -87,6 +84,12 @@ class Router extends RouterView
 
         $ticketscanning = new RouterViewConfiguration('ticketscanning');
         $this->registerView($ticketscanning);
+
+        // The scan overview of a ticket hangs below the scanning start page, so it is routed
+        // through that page's menu item (and keeps it active) when one exists.
+        $scanchart = new RouterViewConfiguration('scanchart');
+        $scanchart->setKey('id')->setParent($ticketscanning);
+        $this->registerView($scanchart);
 
         $ticketscanner = new RouterViewConfiguration('ticketscanner');
         $this->registerView($ticketscanner);
@@ -105,5 +108,31 @@ class Router extends RouterView
         $this->attachRule(new MenuRules($this));
         $this->attachRule(new StandardRules($this));
         $this->attachRule(new NomenuRules($this));
+    }
+
+    /**
+     * Segment of a scan overview: "scanchart-<ticket id>", the same form the menu-less URLs use.
+     *
+     * @param   string  $id     The ticket id
+     * @param   array   $query  The request being built
+     *
+     * @return  array  The segment, keyed by id
+     */
+    public function getScanchartSegment($id, $query)
+    {
+        return [(int) $id => 'scanchart-' . (int) $id];
+    }
+
+    /**
+     * Ticket id of a scan overview segment.
+     *
+     * @param   string  $segment  The URL segment
+     * @param   array   $query    The vars parsed so far
+     *
+     * @return  integer|false  The ticket id, or false when the segment is not a scan overview
+     */
+    public function getScanchartId($segment, $query)
+    {
+        return preg_match('/^scanchart-(\d+)$/', $segment, $match) ? (int) $match[1] : false;
     }
 }
