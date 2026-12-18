@@ -16,7 +16,6 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Portal;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SiteCaptcha;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 /**
  * The customer portal "My orders": a form to get a link by email, or, once a visitor has a link,
@@ -79,9 +78,9 @@ class HtmlView extends BaseHtmlView
         $app->setHeader('Referrer-Policy', 'no-referrer', true);
         $app->getDocument()->setMetaData('robots', 'noindex, nofollow');
 
-        // The menu item the page is reached by, else the one of the shop: the form posts to a
-        // task URL, which needs a menu item to know the component.
-        $this->itemid  = $app->getInput()->getInt('Itemid', 0) ?: TicketstationFunctions::getSiteItemid();
+        // The page's own menu item, else the one it is reached by or the shop's: the form posts to
+        // a task URL, which needs a menu item to know the component.
+        $this->itemid  = Portal::itemid($app->getInput()->getInt('Itemid', 0));
         $this->access  = Portal::hasAccess();
         $this->emails   = Portal::emails();
         $this->orders   = $this->access ? Portal::orders() : null;

@@ -20,7 +20,6 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\Calendar;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Portal;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\SiteCaptcha;
 use Ticketstation\Component\Ticketstation\Administrator\Helper\Tickets;
-use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunctions;
 
 /**
  * The customer portal "My orders": getting in with a link, and the downloads of an order.
@@ -34,11 +33,11 @@ use Ticketstation\Component\Ticketstation\Administrator\Helper\TicketstationFunc
 class PortalController extends BaseController
 {
     /**
-     * The portal page, with the Itemid of the request when there is one.
+     * The portal page, under its own menu item when there is one (see Portal::itemid()).
      */
     private function portalUrl(): string
     {
-        $itemid = $this->input->getInt('Itemid', 0) ?: TicketstationFunctions::getSiteItemid();
+        $itemid = Portal::itemid($this->input->getInt('Itemid', 0));
 
         return Route::_('index.php?option=com_ticketstation&view=portal' . ($itemid ? '&Itemid=' . $itemid : ''), false);
     }

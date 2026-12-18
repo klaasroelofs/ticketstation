@@ -165,6 +165,37 @@ class Portal
     }
 
     /**
+     * The menu item the portal page is shown under, on the site. Its own menu item (type My
+     * orders) comes first, whatever alias it has: the links in the mails carry no menu item, and
+     * the shop's menu item would otherwise be taken and shown as the active one. The menu item of
+     * the request is kept when it is a My orders item itself (another language, say). Without a
+     * menu item of its own, the one of the request or else the shop's.
+     */
+    public static function itemid(int $requested = 0): int
+    {
+        $menu   = Factory::getApplication()->getMenu();
+        $isOwn  = static fn ($item): bool => $item
+            && $item->component === 'com_ticketstation'
+            && ($item->query['view'] ?? '') === 'portal';
+
+        if ($requested > 0 && $isOwn($menu->getItem($requested)))
+        {
+            return $requested;
+        }
+
+        // getItems() only gives what this visitor may see, in the language of the page
+        foreach ((array) $menu->getItems('component', 'com_ticketstation') as $item)
+        {
+            if ($isOwn($item))
+            {
+                return (int) $item->id;
+            }
+        }
+
+        return $requested ?: TicketstationFunctions::getSiteItemid();
+    }
+
+    /**
      * How many months back past orders are shown; 0 for all of them.
      */
     public static function pastMonths(): int
