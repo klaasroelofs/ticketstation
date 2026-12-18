@@ -32,9 +32,9 @@ $action = Route::_('index.php?option=com_ticketstation&task=losttickets.send' . 
         <h1 class="ts-page-title"><?php echo Text::_('COM_TICKETSTATION_LOSTTICKETS_TITLE'); ?></h1>
     </div>
 
-    <p class="ts-lead"><?php echo Text::_('COM_TICKETSTATION_LOSTTICKETS_INTRO'); ?></p>
-
     <section class="ts-card">
+        <p class="ts-lead"><?php echo Text::_('COM_TICKETSTATION_LOSTTICKETS_INTRO'); ?></p>
+
         <form class="ts-form" action="<?php echo $action; ?>" method="post">
 
             <div class="ts-form__fields">
